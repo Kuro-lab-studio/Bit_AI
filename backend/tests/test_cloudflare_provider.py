@@ -58,6 +58,7 @@ def test_cloudflare_provider_sends_chat_messages_and_parses_result() -> None:
     )
     assert seen["authorization"] == "Bearer test-token"
     assert '"max_completion_tokens":1024' in seen["body"]
+    assert '"chat_template_kwargs":{"enable_thinking":false,"clear_thinking":true}' in seen["body"]
     assert '"role":"user"' in seen["body"]
     assert '"content":"こんにちは"' in seen["body"]
     asyncio.run(provider.close())
