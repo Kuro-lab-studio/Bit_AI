@@ -135,6 +135,7 @@ class BitTokenizer:
     def save_vocabulary(self, path: str | Path) -> None:
         """Atomically save the vocabulary as a UTF-8 JSON file."""
         destination = Path(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "format_version": self.FORMAT_VERSION,
             "tokenization": "character",
@@ -163,11 +164,21 @@ class BitTokenizer:
     @classmethod
     def load_vocabulary(cls, path: str | Path) -> BitTokenizer:
         """Load and validate a vocabulary saved by :meth:`save_vocabulary`."""
-        with Path(path).open("r", encoding="utf-8") as vocabulary_file:
-            payload = json.load(vocabulary_file)
+        try:
+            with Path(path).open("r", encoding="utf-8") as vocabulary_file:
+                payload = json.load(vocabulary_file)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError(
+                "Vocabulary file must contain valid UTF-8 JSON."
+            ) from error
         if not isinstance(payload, dict):
             raise ValueError("Vocabulary file must contain a JSON object.")
-        if payload.get("format_version") != cls.FORMAT_VERSION:
+        format_version = payload.get("format_version")
+        if (
+            isinstance(format_version, bool)
+            or not isinstance(format_version, int)
+            or format_version != cls.FORMAT_VERSION
+        ):
             raise ValueError("Unsupported vocabulary format version.")
         if payload.get("tokenization") != "character":
             raise ValueError("Vocabulary does not use character tokenization.")
