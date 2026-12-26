@@ -73,6 +73,10 @@ class CloudflareWorkersAIProvider:
                     "max_completion_tokens": 1024,
                     "temperature": 0.7,
                     "stream": False,
+                    "chat_template_kwargs": {
+                        "enable_thinking": False,
+                        "clear_thinking": True,
+                    },
                 },
             )
         except httpx.TimeoutException as error:
