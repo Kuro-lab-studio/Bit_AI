@@ -191,6 +191,7 @@ export default {
         max_completion_tokens: 1_024,
         temperature: 0.7,
         stream: false,
+        store: false,
         chat_template_kwargs: {
           enable_thinking: false,
           clear_thinking: true,
