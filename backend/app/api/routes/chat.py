@@ -104,9 +104,11 @@ def get_ai_provider(request: Request) -> AIProvider:
 async def create_chat_completion(
     payload: ChatRequest,
     request: Request,
-    provider: AIProvider = Depends(get_ai_provider),
 ) -> ChatResponse:
     """Generate a reply without logging or returning upstream credentials."""
+    provider_override = request.app.dependency_overrides.get(get_ai_provider)
+    provider = provider_override() if provider_override is not None else get_ai_provider(request)
+
     client_key = request.client.host if request.client is not None else "unknown"
     retry_after = chat_rate_limiter.check(client_key)
     if retry_after is not None:
