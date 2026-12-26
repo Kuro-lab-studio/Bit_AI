@@ -4,7 +4,6 @@ import pytest
 
 from app.ai.config import BitAIConfig
 from app.ai.inference import generate_response
-from app.ai.train import train_model
 from app.ai.tokenizer import BitTokenizer
 
 
@@ -47,12 +46,6 @@ def test_model_config_validates_feed_forward_and_dropout_settings() -> None:
         BitAIConfig(dropout=1.0)
     with pytest.raises(ValueError, match="dimensions"):
         BitAIConfig(hidden_size=64, intermediate_size=0)
-
-
-def test_training_is_explicitly_not_implemented() -> None:
-    """The initial project foundation must not begin model training."""
-    with pytest.raises(NotImplementedError, match="no model or training data"):
-        train_model(BitAIConfig(), [])
 
 
 def test_inference_is_explicitly_not_implemented() -> None:

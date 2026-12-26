@@ -1,1 +1,1 @@
-"""Interfaces for future, independently trained Bit AI components."""
+"""Bit AI's tokenizer, Transformer, dataset, and training components."""

@@ -1,10 +1,10 @@
 # Bit AI
 
-独自AIサービスの開発基盤です。現在のチャット応答はフロントエンド内のデモ処理であり、外部AIモデル・推論APIには接続しません。バックエンドには、独自Tokenizerとランダム初期化する独自Transformerを実装しています。モデル学習・チャット推論のAPI接続は未実装です。
+独自AIサービスの開発基盤です。現在のチャット応答はフロントエンド内のデモ処理であり、外部AIモデル・推論APIには接続しません。バックエンドには、独自Tokenizerとランダム初期化する独自Transformer、ユーザーが用意したテキストでの学習基盤を実装しています。学習済みモデルは同梱していません。
 
 ## 構成
 
-- `backend/`: FastAPI、ヘルスチェック、設定・ログ・エラー処理、AIモジュールの契約とテスト
+- `backend/`: FastAPI、ヘルスチェック、設定・ログ・エラー処理、独自AIモジュールとテスト
 - `frontend/`: Next.js / TypeScript のレスポンシブなチャット画面と基本テスト
 
 ## 必要環境
@@ -65,9 +65,46 @@ assert restored.decode(restored.encode("こんにちは")) == "こんにちは"
 - 順方向計算の有限値、逆伝播、全パラメータの勾配が存在し有限であることをテスト。
 - パラメータがランダム初期化され、別モデル間で独立していることをテスト。
 
-Tokenizerとモデルを作成するときは同じTokenizerを渡し、語彙サイズの不一致を構築時に拒否します。`BitAIConfig.from_tokenizer(tokenizer)` で設定を作成できます。学習ループ、チェックポイント読み込み、推論APIへの接続は含みません。
+Tokenizerとモデルを作成するときは同じTokenizerを渡し、語彙サイズの不一致を構築時に拒否します。`BitAIConfig.from_tokenizer(tokenizer)` で設定を作成できます。学習ループは次節の学習モジュールで実行できますが、チャットAPIへの推論接続は未実装です。
 
-バックエンドとAIモジュールのテスト:
+## 独自テキストで学習
+
+学習コードは `backend/app/ai/train.py`、Datasetは `backend/app/ai/dataset.py`、チェックポイント処理は `backend/app/ai/checkpoint.py` にあります。ローカルのUTF-8テキストファイル（1行1文）またはPython文字列のIterableだけを読み込み、データの外部送信はしません。Tokenizerは入力テキストから新規作成し、モデルはランダム初期化します。系列はBOS/EOSで区切り、固定長にpaddingします。padding位置はCrossEntropyLossから除外します。
+
+`backend/` ディレクトリで、事前に自分で作成した `my_own_text.txt` を使って小規模に実行します:
+
+```python
+import logging
+from pathlib import Path
+
+from app.ai.config import BitAIConfig
+from app.ai.train import TrainingConfig, train_model
+
+logging.basicConfig(level=logging.INFO)
+
+result = train_model(
+    BitAIConfig(
+        vocab_size=256,
+        hidden_size=32,
+        num_layers=2,
+        num_heads=4,
+        max_sequence_length=32,
+    ),
+    Path("my_own_text.txt"),
+    training_config=TrainingConfig(
+        learning_rate=3e-4,
+        batch_size=2,
+        epochs=1,
+        sequence_length=16,
+    ),
+    checkpoint_directory=Path("checkpoints/bit_ai"),
+)
+print(result.history[-1].mean_loss)
+```
+
+学習率・バッチサイズ・エポック数・系列長を `TrainingConfig` で指定できます。チェックポイントにはモデル設定・重み・AdamW状態・epoch/step・loss履歴・乱数状態と `tokenizer.json` を保存します。途中から再開する場合は、同じ学習データを指定して `train_model(None, Path("my_own_text.txt"), training_config=TrainingConfig(epochs=3, sequence_length=16, batch_size=2), resume_from=Path("checkpoints/bit_ai"))` のように呼びます。再開時の `epochs` は追加数ではなく、到達したい累計epoch数です。保存先の重みはPyTorchの制限付き `weights_only` 読み込みで復元します。
+
+学習ループ・チェックポイントの小規模CPUテストを含む全テストは、`backend/` で次のように実行します:
 
 ```powershell
 python -m pytest
@@ -90,4 +127,4 @@ npm test
 npm run build
 ```
 
-チャット画面の返信はローカルのデモ応答です。外部APIへ送信する処理や、学習済みモデルの読み込みはありません。モデル学習を追加する際は、独自データ、独自の学習手順、およびそのテストを別途用意してください。
+チャット画面の返信はローカルのデモ応答です。学習処理は開発用のPythonモジュールから実行し、チャットAPIにはまだ接続していません。学習済みモデルの読み込みや外部AI APIへの接続もありません。
