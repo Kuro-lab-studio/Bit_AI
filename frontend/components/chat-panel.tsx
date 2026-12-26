@@ -8,35 +8,88 @@ type Message = {
   text: string;
 };
 
+type ChatResponse = {
+  reply: string;
+  provider: string;
+  model: string;
+};
+
+const apiBaseUrl = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+).replace(/\/+$/, "");
+
 const initialMessages: Message[] = [
   {
     id: 0,
     role: "assistant",
-    text: "こんにちは。Bit AI の開発プレビューです。メッセージを送信してお試しください。",
+    text: "こんにちは。Bit AI へようこそ。メッセージを送信してお試しください。",
   },
 ];
 
 export function ChatPanel() {
   const [messages, setMessages] = useState(initialMessages);
   const [draft, setDraft] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text) return;
+    if (!text || isSending) return;
 
     const userMessage: Message = {
       id: Date.now(),
       role: "user",
       text,
     };
-    const assistantMessage: Message = {
-      id: userMessage.id + 1,
-      role: "assistant",
-      text: `「${text}」を受け取りました。現在は画面確認用のダミー応答です。`,
-    };
-    setMessages((current) => [...current, userMessage, assistantMessage]);
+    const history = messages
+      .filter((message) => message.id !== 0)
+      .slice(-20)
+      .map(({ role, text: content }) => ({ role, content }));
+
+    setMessages((current) => [...current, userMessage]);
     setDraft("");
+    setErrorMessage("");
+    setIsSending(true);
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history }),
+      });
+      const payload = (await response.json()) as
+        | ChatResponse
+        | { detail?: string };
+
+      if (!response.ok) {
+        const detail =
+          "detail" in payload && typeof payload.detail === "string"
+            ? payload.detail
+            : "AIサーバーからエラーが返されました。";
+        throw new Error(detail);
+      }
+      if (!("reply" in payload) || typeof payload.reply !== "string") {
+        throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
+      }
+
+      setMessages((current) => [
+        ...current,
+        {
+          id: Date.now() + 1,
+          role: "assistant",
+          text: payload.reply,
+        },
+      ]);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "AIサーバーに接続できませんでした。",
+      );
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -49,7 +102,7 @@ export function ChatPanel() {
           <h1>Bit AI</h1>
           <p>独自AI 開発プレビュー</p>
         </div>
-        <span className="demo-badge">デモ</span>
+        <span className="demo-badge">AI接続</span>
       </header>
 
       <section className="chat-card" aria-label="チャット">
@@ -69,6 +122,8 @@ export function ChatPanel() {
               <p>{message.text}</p>
             </article>
           ))}
+          {isSending && <p role="status">回答を生成しています...</p>}
+          {errorMessage && <p role="alert">{errorMessage}</p>}
         </div>
 
         <form className="composer" onSubmit={handleSubmit}>
@@ -89,12 +144,16 @@ export function ChatPanel() {
               }
             }}
           />
-          <button type="submit" disabled={!draft.trim()} aria-label="送信">
-            送信
+          <button
+            type="submit"
+            disabled={!draft.trim() || isSending}
+            aria-label="送信"
+          >
+            {isSending ? "送信中..." : "送信"}
           </button>
         </form>
         <p className="disclaimer">
-          デモ応答です。外部AIサービスには接続していません。
+          回答はバックエンドで設定されたAIプロバイダーが生成します。APIキーはブラウザーに公開されません。
         </p>
       </section>
     </main>
