@@ -70,7 +70,7 @@ class CloudflareWorkersAIProvider:
                         {"role": message.role, "content": message.content}
                         for message in messages
                     ],
-                    "max_tokens": 1024,
+                    "max_completion_tokens": 1024,
                     "temperature": 0.7,
                     "stream": False,
                 },
