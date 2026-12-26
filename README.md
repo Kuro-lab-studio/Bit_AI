@@ -1,6 +1,6 @@
 # Bit AI
 
-独自AIサービスの開発基盤です。現在のチャット応答はフロントエンド内のデモ処理であり、外部AIモデル・推論APIには接続しません。バックエンドには、独自Tokenizerとランダム初期化する独自Transformer、ユーザーが用意したテキストでの学習基盤を実装しています。学習済みモデルは同梱していません。
+独自AIサービスの開発基盤です。現在のチャットAPIはGroqを推論プロバイダーとして利用でき、将来自作Transformerへ切り替えられる構成です。バックエンドには、独自Tokenizerとランダム初期化する独自Transformer、ユーザーが用意したテキストでの学習基盤を実装しています。外部モデルの重みは自作AIへ読み込みません。
 
 ## 構成
 
@@ -127,4 +127,36 @@ npm test
 npm run build
 ```
 
-チャット画面の返信はローカルのデモ応答です。学習処理は開発用のPythonモジュールから実行し、チャットAPIにはまだ接続していません。学習済みモデルの読み込みや外部AI APIへの接続もありません。
+チャット画面はバックエンドの `POST /api/v1/chat` に接続します。学習処理は引き続き開発用のPythonモジュールから実行します。Groq APIは一時的な推論先であり、Tokenizer・Transformer・学習・チェックポイントの各モジュールは維持されます。
+
+
+## AIプロバイダーとチャットAPI
+
+チャットAPIは `POST /api/v1/chat` です。フロントエンドは `NEXT_PUBLIC_API_URL`（`/api/v1` までを含むURL）に接続します。ローカル開発では `frontend/.env.example` を参考に `frontend/.env.local` を作成してください。
+
+バックエンドの `backend/.env.example` を参考に、実行環境へ次の環境変数を設定します。
+
+- `AI_PROVIDER=groq`: 現在はGroqを使用します。
+- `GROQ_API_KEY`: Groqの秘密鍵。バックエンド環境にのみ設定し、Gitへ登録しません。
+- `GROQ_MODEL=openai/gpt-oss-20b`: 使用するGroqモデルID。必要に応じて変更できます。
+- `GROQ_TIMEOUT_SECONDS=45`: 上流APIのタイムアウト（1〜120秒）。
+
+Groq SDKは `backend/requirements.txt` に含まれています。バックエンドディレクトリで `python -m pip install -r requirements.txt` を実行してからAPIを起動してください。APIキー未設定でもヘルスチェックは動きますが、チャットは設定エラーを返します。テストは外部APIを呼び出さず、プロバイダーをモックして実行します。
+
+### 自作AIへの切り替え
+
+将来、チェックポイント読み込みと自作モデルの推論実装が完成したら、バックエンドの `AI_PROVIDER=bit_ai` に切り替えます。Tokenizer、Transformer、Dataset、Training、Checkpointの既存モジュールは独立して残しています。現在の `BitAIProvider` は未実装を明示する状態であり、まだ自作モデルから回答を生成しません。切り替え時にGroqへ自動フォールバックすることもありません。
+
+### リクエスト形式
+
+```json
+{
+  "message": "こんにちは",
+  "history": [
+    {"role": "user", "content": "前の質問"},
+    {"role": "assistant", "content": "前の回答"}
+  ]
+}
+```
+
+履歴は最大20件、各メッセージは最大4,000文字、会話全体は最大12,000文字です。さらに、同一クライアントからのチャットAPI呼び出しはプロセスごとに1分あたり20回までに制限します。この簡易制限はインスタンス間で共有されないため、複数インスタンスへ拡張する場合はRedis等の共有ストアを使う制限方式へ置き換えてください。クライアントから `system` ロールを送ることはできません。応答には `reply`、`provider`、`model` が含まれます。
