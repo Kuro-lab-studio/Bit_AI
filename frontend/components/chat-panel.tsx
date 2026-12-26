@@ -34,6 +34,15 @@ export function ChatPanel() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    // Remove chat history saved by older versions of the app.
+    try {
+      window.localStorage.removeItem("bitai-chats");
+    } catch {
+      // Storage may be unavailable; chat history is never persisted here.
+    }
+  }, []);
+
+  useEffect(() => {
     function clearTemporarySession() {
       abortRef.current?.abort();
       abortRef.current = null;
