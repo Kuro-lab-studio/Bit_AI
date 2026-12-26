@@ -34,6 +34,15 @@ export function ChatPanel() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    // Remove history saved by older versions of Bit ai.
+    try {
+      window.localStorage.removeItem("bitai-chats");
+    } catch {
+      // Storage may be unavailable; this app does not persist chat data.
+    }
+  }, []);
+
+  useEffect(() => {
     function clearTemporarySession() {
       abortRef.current?.abort();
       abortRef.current = null;
