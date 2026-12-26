@@ -9,11 +9,13 @@ from app.ai.providers.base import (
     ProviderTimeoutError,
     ProviderUpstreamError,
 )
+from app.ai.providers.cloudflare_workers_ai import CloudflareWorkersAIProvider
 from app.ai.providers.factory import create_ai_provider
 
 __all__ = [
     "AIProvider",
     "ChatMessage",
+    "CloudflareWorkersAIProvider",
     "ProviderConfigurationError",
     "ProviderNotReadyError",
     "ProviderRateLimitError",
