@@ -24,6 +24,26 @@ python -m uvicorn app.main:app --reload
 
 API は `http://127.0.0.1:8000`、ヘルスチェックは `http://127.0.0.1:8000/api/v1/health` です。`BIT_AI_LOG_LEVEL` でログレベル、`BIT_AI_CORS_ORIGINS` で許可するフロントエンドオリジン（カンマ区切り）を設定できます。既定の CORS オリジンは `http://localhost:3000` です。
 
+### 独自Tokenizer
+
+Tokenizer は `backend/app/ai/tokenizer.py` に実装した文字単位方式です。自分で用意した文章のみから語彙を作り、語彙サイズには PAD/UNK/BOS/EOS の4トークンも含まれます。未知の文字は UNK に変換されます。
+
+```python
+from app.ai.tokenizer import BitTokenizer
+
+tokenizer = BitTokenizer(vocab_size=512).fit(
+    ["こんにちは、Bit AI!", "独自の文章から語彙を学習します。"]
+)
+token_ids = tokenizer.encode("こんにちは", add_special_tokens=True)
+text = tokenizer.decode(token_ids, skip_special_tokens=True)
+
+tokenizer.save_vocabulary("bit_ai_vocabulary.json")
+restored = BitTokenizer.load_vocabulary("bit_ai_vocabulary.json")
+assert restored.decode(restored.encode("こんにちは")) == "こんにちは"
+```
+
+`fit` は指定した文章から語彙を再構築します。学習済み語彙の同梱・流用はありません。将来のBPE移行に備え、分割処理を `_tokenize` に分離し、語彙ファイルには形式バージョンと方式を記録しています。
+
 バックエンドとAIモジュールのテスト:
 
 ```powershell
