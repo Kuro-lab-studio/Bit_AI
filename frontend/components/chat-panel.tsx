@@ -20,7 +20,7 @@ type ChatResponse = {
 };
 
 const apiBaseUrl = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+  process.env.NEXT_PUBLIC_API_URL || "https://bitkun.cc.cd/v1"
 ).replace(/\/+$/, "");
 
 export function ChatPanel() {
@@ -34,21 +34,19 @@ export function ChatPanel() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("bitai-chats") || "[]");
-      if (Array.isArray(saved)) setChats(saved);
-    } catch {
-      // Keep the chat usable if stored data is invalid.
+    function clearTemporarySession() {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setChats([]);
+      setCurrentChatId(null);
+      setDraft("");
+      setErrorMessage("");
+      setIsSending(false);
     }
-  }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("bitai-chats", JSON.stringify(chats));
-    } catch {
-      // Local history is optional.
-    }
-  }, [chats]);
+    window.addEventListener("pagehide", clearTemporarySession);
+    return () => window.removeEventListener("pagehide", clearTemporarySession);
+  }, []);
 
   const currentChat = chats.find((chat) => chat.id === currentChatId) || null;
   const messages = currentChat?.messages || [];
@@ -287,7 +285,7 @@ export function ChatPanel() {
           </form>
         </main>
 
-        <footer>AIの回答は間違うことがあります。</footer>
+        <footer>会話履歴はこの画面を開いている間だけ保持され、画面を閉じると消えます。AIの回答は間違うことがあります。</footer>
       </div>
     </div>
   );
