@@ -163,4 +163,3 @@ def test_model_rejects_invalid_input_shape_and_sequence_length(
         model(torch.ones(4, dtype=torch.long))
     with pytest.raises(ValueError, match="max_sequence_length"):
         model(torch.ones(1, config.max_sequence_length + 1, dtype=torch.long))
-
