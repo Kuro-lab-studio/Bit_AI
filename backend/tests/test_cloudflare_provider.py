@@ -57,7 +57,7 @@ def test_cloudflare_provider_sends_chat_messages_and_parses_result() -> None:
         "ai/run/@cf/zai-org/glm-4.7-flash"
     )
     assert seen["authorization"] == "Bearer test-token"
-    assert '"max_tokens":1024' in seen["body"]
+    assert '"max_completion_tokens":1024' in seen["body"]
     assert '"role":"user"' in seen["body"]
     assert '"content":"こんにちは"' in seen["body"]
     asyncio.run(provider.close())
