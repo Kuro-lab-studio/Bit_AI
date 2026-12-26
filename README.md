@@ -1,6 +1,6 @@
 # Bit AI
 
-独自AIサービスの開発基盤です。現在のチャットAPIはGroqを推論プロバイダーとして利用でき、将来自作Transformerへ切り替えられる構成です。バックエンドには、独自Tokenizerとランダム初期化する独自Transformer、ユーザーが用意したテキストでの学習基盤を実装しています。外部モデルの重みは自作AIへ読み込みません。
+独自AIサービスの開発基盤です。チャットAPIはCloudflare Workers AIを既定の推論プロバイダーとして利用し、Groqまたは将来自作Transformerへ切り替えられる構成です。バックエンドには、独自Tokenizerとランダム初期化する独自Transformer、ユーザーが用意したテキストでの学習基盤を実装しています。外部モデルの重みは自作AIへ読み込みません。
 
 ## 構成
 
@@ -127,7 +127,7 @@ npm test
 npm run build
 ```
 
-チャット画面はバックエンドの `POST /api/v1/chat` に接続します。学習処理は引き続き開発用のPythonモジュールから実行します。Groq APIは一時的な推論先であり、Tokenizer・Transformer・学習・チェックポイントの各モジュールは維持されます。
+チャット画面はバックエンドの `POST /api/v1/chat` に接続します。学習処理は引き続き開発用のPythonモジュールから実行します。Cloudflare Workers AIとGroqは外部推論先として追加されました。Tokenizer・Transformer・学習・チェックポイントの各モジュールは維持されます。
 
 
 ## AIプロバイダーとチャットAPI
@@ -136,16 +136,19 @@ npm run build
 
 バックエンドの `backend/.env.example` を参考に、実行環境へ次の環境変数を設定します。
 
-- `AI_PROVIDER=groq`: 現在はGroqを使用します。
-- `GROQ_API_KEY`: Groqの秘密鍵。バックエンド環境にのみ設定し、Gitへ登録しません。
-- `GROQ_MODEL=openai/gpt-oss-20b`: 使用するGroqモデルID。必要に応じて変更できます。
-- `GROQ_TIMEOUT_SECONDS=45`: 上流APIのタイムアウト（1〜120秒）。
+- `AI_PROVIDER=cloudflare`: Cloudflare Workers AIを使用します（既定）。
+- `CLOUDFLARE_ACCOUNT_ID`: CloudflareアカウントID。
+- `CLOUDFLARE_API_TOKEN`: Workers AI用APIトークン。バックエンド環境にのみ設定し、Gitへ登録しません。
+- `CLOUDFLARE_AI_MODEL=@cf/zai-org/glm-4.7-flash`: 既定の多言語テキスト生成モデル。変更可能です。
+- `CLOUDFLARE_AI_TIMEOUT_SECONDS=60`: 上流APIのタイムアウト（1〜120秒）。
 
-Groq SDKは `backend/requirements.txt` に含まれています。バックエンドディレクトリで `python -m pip install -r requirements.txt` を実行してからAPIを起動してください。APIキー未設定でもヘルスチェックは動きますが、チャットは設定エラーを返します。テストは外部APIを呼び出さず、プロバイダーをモックして実行します。
+Cloudflare DashboardのWorkers AIページから「Use REST API」→「Create a Workers AI API Token」を選び、APIトークンを作成してください。自分でカスタムトークンを作る場合は、Workers AIのReadとEdit権限を付けてください。Account IDとトークンはバックエンドの環境変数に設定します。トークンをフロントエンド変数やGitHubへ登録しないでください。
+
+Groqも代替プロバイダーとして残しています。切り替える場合は `AI_PROVIDER=groq` とし、`GROQ_API_KEY`、`GROQ_MODEL`、`GROQ_TIMEOUT_SECONDS` を設定します。バックエンドディレクトリで `python -m pip install -r requirements.txt` を実行してからAPIを起動してください。資格情報が未設定でもヘルスチェックは動きますが、チャットは設定エラーを返します。テストは外部APIを呼び出さず、プロバイダーをモックして実行します。
 
 ### 自作AIへの切り替え
 
-将来、チェックポイント読み込みと自作モデルの推論実装が完成したら、バックエンドの `AI_PROVIDER=bit_ai` に切り替えます。Tokenizer、Transformer、Dataset、Training、Checkpointの既存モジュールは独立して残しています。現在の `BitAIProvider` は未実装を明示する状態であり、まだ自作モデルから回答を生成しません。切り替え時にGroqへ自動フォールバックすることもありません。
+将来、チェックポイント読み込みと自作モデルの推論実装が完成したら、バックエンドの `AI_PROVIDER=bit_ai` に切り替えます。Tokenizer、Transformer、Dataset、Training、Checkpointの既存モジュールは独立して残しています。現在の `BitAIProvider` は未実装を明示する状態であり、まだ自作モデルから回答を生成しません。切り替え時にCloudflareやGroqへ自動フォールバックすることもありません。
 
 ### リクエスト形式
 

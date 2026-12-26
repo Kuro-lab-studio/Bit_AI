@@ -5,10 +5,10 @@ import pytest
 from app.core.config import get_settings
 
 
-def test_settings_parse_log_level_origins_and_groq_provider(
+def test_settings_parse_groq_and_cloudflare_provider_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Settings normalize simple values and read provider credentials securely."""
+    """Settings normalize provider choices and read both providers' secrets."""
     monkeypatch.setenv("BIT_AI_LOG_LEVEL", "debug")
     monkeypatch.setenv(
         "BIT_AI_CORS_ORIGINS", " http://localhost:3000, ,https://example.test "
@@ -17,6 +17,10 @@ def test_settings_parse_log_level_origins_and_groq_provider(
     monkeypatch.setenv("GROQ_API_KEY", " test-key ")
     monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-20b")
     monkeypatch.setenv("GROQ_TIMEOUT_SECONDS", "30")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", " 0123456789abcdef0123456789abcdef ")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", " cf-test-token ")
+    monkeypatch.setenv("CLOUDFLARE_AI_MODEL", "@cf/zai-org/glm-4.7-flash")
+    monkeypatch.setenv("CLOUDFLARE_AI_TIMEOUT_SECONDS", "75")
 
     settings = get_settings()
 
@@ -29,6 +33,21 @@ def test_settings_parse_log_level_origins_and_groq_provider(
     assert settings.groq_api_key == "test-key"
     assert settings.groq_model == "openai/gpt-oss-20b"
     assert settings.groq_timeout_seconds == 30
+    assert settings.cloudflare_account_id == "0123456789abcdef0123456789abcdef"
+    assert settings.cloudflare_api_token == "cf-test-token"
+    assert settings.cloudflare_ai_model == "@cf/zai-org/glm-4.7-flash"
+    assert settings.cloudflare_ai_timeout_seconds == 75
+
+
+def test_settings_default_to_cloudflare_workers_ai(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The intended default is Cloudflare while credentials remain optional at startup."""
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    settings = get_settings()
+
+    assert settings.ai_provider == "cloudflare"
+    assert settings.cloudflare_ai_model == "@cf/zai-org/glm-4.7-flash"
 
 
 def test_settings_reject_invalid_log_level(
@@ -54,8 +73,18 @@ def test_settings_reject_invalid_provider(
 def test_settings_reject_invalid_groq_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Provider timeouts stay within a safe finite range."""
+    """Groq provider timeout must remain in its supported range."""
     monkeypatch.setenv("GROQ_TIMEOUT_SECONDS", "0")
 
     with pytest.raises(ValueError, match="GROQ_TIMEOUT_SECONDS"):
+        get_settings()
+
+
+def test_settings_reject_invalid_cloudflare_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cloudflare provider timeout must remain in its supported range."""
+    monkeypatch.setenv("CLOUDFLARE_AI_TIMEOUT_SECONDS", "0")
+
+    with pytest.raises(ValueError, match="CLOUDFLARE_AI_TIMEOUT_SECONDS"):
         get_settings()
