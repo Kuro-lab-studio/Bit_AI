@@ -31,6 +31,22 @@ def test_english_text_round_trips() -> None:
     assert tokenizer.decode(tokenizer.encode(text)) == text
 
 
+def test_unicode_combining_marks_round_trip_without_normalization() -> None:
+    """Distinct Unicode code points remain unchanged through encode/decode."""
+    text = "Cafe\u0301 日本語"
+    tokenizer = BitTokenizer().fit([text])
+
+    assert tokenizer.decode(tokenizer.encode(text)) == text
+
+
+def test_multi_codepoint_emoji_round_trip() -> None:
+    """Emoji modifiers and zero-width joiners are preserved as code points."""
+    text = "🙂👍🏽👨‍👩‍👧‍👦"
+    tokenizer = BitTokenizer().fit([text])
+
+    assert tokenizer.decode(tokenizer.encode(text)) == text
+
+
 def test_empty_text_encodes_and_decodes_to_empty() -> None:
     """Empty input does not produce implicit special tokens."""
     tokenizer = BitTokenizer().fit(["sample"])
@@ -78,6 +94,18 @@ def test_vocabulary_save_and_load_preserve_encoding(tmp_path: Path) -> None:
     assert restored.encode("猫とdog") == tokenizer.encode("猫とdog")
 
 
+def test_save_vocabulary_creates_parent_directories(tmp_path: Path) -> None:
+    """Saving to a nested path creates missing directories."""
+    tokenizer = BitTokenizer().fit(["語彙"])
+    vocabulary_path = tmp_path / "nested" / "vocabulary.json"
+
+    tokenizer.save_vocabulary(vocabulary_path)
+
+    assert BitTokenizer.load_vocabulary(vocabulary_path).encode("語彙") == (
+        tokenizer.encode("語彙")
+    )
+
+
 def test_fit_respects_size_limit_including_special_tokens() -> None:
     """Only the most frequent characters fit in the remaining vocabulary."""
     tokenizer = BitTokenizer(vocab_size=6).fit(["aaabbc"])
@@ -119,4 +147,63 @@ def test_load_rejects_invalid_special_token_layout(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match="special tokens"):
+        BitTokenizer.load_vocabulary(vocabulary_path)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        {
+            "format_version": True,
+            "tokenization": "character",
+            "max_vocab_size": 4,
+            "tokens": list(SPECIAL_TOKENS),
+        },
+        {
+            "format_version": 1,
+            "tokenization": "character",
+            "max_vocab_size": 4,
+            "tokens": [*SPECIAL_TOKENS, "extra"],
+        },
+        {
+            "format_version": 1,
+            "tokenization": "character",
+            "max_vocab_size": 4,
+            "tokens": [*SPECIAL_TOKENS, "aa"],
+        },
+        {
+            "format_version": 1,
+            "tokenization": "character",
+            "max_vocab_size": 5,
+            "tokens": [*SPECIAL_TOKENS, "a", "a"],
+        },
+    ],
+)
+def test_load_rejects_inconsistent_vocabulary_files(
+    tmp_path: Path, payload: object
+) -> None:
+    """Invalid versions, token shapes, duplicates, and size limits are rejected."""
+    vocabulary_path = tmp_path / "inconsistent.json"
+    vocabulary_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        BitTokenizer.load_vocabulary(vocabulary_path)
+
+
+def test_load_rejects_malformed_json(tmp_path: Path) -> None:
+    """Malformed JSON raises a clear vocabulary validation error."""
+    vocabulary_path = tmp_path / "malformed.json"
+    vocabulary_path.write_text('{"tokens":', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
+        BitTokenizer.load_vocabulary(vocabulary_path)
+
+
+def test_load_rejects_non_utf8_vocabulary(tmp_path: Path) -> None:
+    """Vocabulary files must use UTF-8 encoding."""
+    vocabulary_path = tmp_path / "non_utf8.json"
+    vocabulary_path.write_bytes(b"\xff\xfe")
+
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
         BitTokenizer.load_vocabulary(vocabulary_path)
