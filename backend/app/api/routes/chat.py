@@ -16,6 +16,7 @@ from app.ai.providers.base import (
 )
 from app.ai.providers.factory import create_ai_provider
 from app.core.config import get_settings
+from app.api.rate_limit import chat_rate_limiter
 
 router = APIRouter()
 
@@ -102,9 +103,19 @@ def get_ai_provider(request: Request) -> AIProvider:
 @router.post("/chat", response_model=ChatResponse)
 async def create_chat_completion(
     payload: ChatRequest,
+    request: Request,
     provider: AIProvider = Depends(get_ai_provider),
 ) -> ChatResponse:
     """Generate a reply without logging or returning upstream credentials."""
+    client_key = request.client.host if request.client is not None else "unknown"
+    retry_after = chat_rate_limiter.check(client_key)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many chat requests. Try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     messages = [
         ChatMessage(role=item.role, content=item.content)
         for item in payload.history
