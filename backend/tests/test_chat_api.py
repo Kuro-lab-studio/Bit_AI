@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.ai.providers.base import (
@@ -9,7 +10,16 @@ from app.ai.providers.base import (
     ProviderNotReadyError,
 )
 from app.api.routes.chat import get_ai_provider
+from app.api.rate_limit import chat_rate_limiter
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Keep per-IP request counts isolated between tests."""
+    chat_rate_limiter.reset()
+    yield
+    chat_rate_limiter.reset()
 
 
 class FakeProvider:
@@ -121,3 +131,21 @@ def test_chat_endpoint_reports_missing_groq_key_without_breaking_health(
     assert response.json()["detail"] == (
         "The selected AI provider is not configured."
     )
+
+
+def test_chat_endpoint_rate_limits_repeated_requests() -> None:
+    """The public endpoint stops repeated requests from one caller."""
+    provider = FakeProvider()
+    app.dependency_overrides[get_ai_provider] = lambda: provider
+    try:
+        client = TestClient(app)
+        responses = [
+            client.post("/api/v1/chat", json={"message": "hello"})
+            for _ in range(21)
+        ]
+    finally:
+        app.dependency_overrides.pop(get_ai_provider, None)
+
+    assert all(response.status_code == 200 for response in responses[:20])
+    assert responses[20].status_code == 429
+    assert responses[20].headers["retry-after"]
