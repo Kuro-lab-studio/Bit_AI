@@ -163,3 +163,16 @@ Groqも代替プロバイダーとして残しています。切り替える場�
 ```
 
 履歴は最大20件、各メッセージは最大4,000文字、会話全体は最大12,000文字です。さらに、同一クライアントからのチャットAPI呼び出しはプロセスごとに1分あたり20回までに制限します。この簡易制限はインスタンス間で共有されないため、複数インスタンスへ拡張する場合はRedis等の共有ストアを使う制限方式へ置き換えてください。クライアントから `system` ロールを送ることはできません。応答には `reply`、`provider`、`model` が含まれます。
+
+
+## 公開チャットAPI（Supabaseなし・一時セッション）
+
+公開チャット画面はCloudflare Worker `https://bitkun.cc.cd/v1/chat` を使用します。WorkerにはWorkers AIの `AI` バインディングだけを接続し、Supabase認証・D1会話保存・サーバー側会話履歴を使用しません。
+
+チャット履歴はブラウザのReactメモリ上だけに置きます。ページを閉じる・再読み込みする・別ページへ移動すると履歴を破棄します。ブラウザの `localStorage` や `sessionStorage` には保存せず、Workerも会話内容をデータベースへ書き込みません。AIへの応答生成時には、その会話の直近履歴をリクエストに含めますが、Workerはリクエスト処理後に保存しません。
+
+Cloudflare側のWorkerソースは `cloudflare/worker.js` です。Cloudflare DashboardまたはWorker APIで `AI` bindingを追加し、モデル `@cf/zai-org/glm-4.7-flash` を呼び出します。Worker APIは `GET /health` と `POST /v1/chat` を提供します。
+
+フロントエンドの接続先は `frontend/.env.example` の `NEXT_PUBLIC_API_URL` で指定します。既定値は `https://bitkun.cc.cd/v1` です。ローカルでNext.jsを実行する場合も公開Workerを使う設定にしています。
+
+画面終了時のブラウザ内データ消去はクライアント側で行われます。ブラウザが強制終了される場合でも、会話履歴そのものをサーバーへ保存しないため、終了通知の送信成功には依存しません。なお、モデルへの入力は応答生成のためCloudflare Workers AIへ一時的に送信されます。
