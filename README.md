@@ -165,17 +165,39 @@ Groqも代替プロバイダーとして残しています。切り替える場�
 履歴は最大20件、各メッセージは最大4,000文字、会話全体は最大12,000文字です。さらに、同一クライアントからのチャットAPI呼び出しはプロセスごとに1分あたり20回までに制限します。この簡易制限はインスタンス間で共有されないため、複数インスタンスへ拡張する場合はRedis等の共有ストアを使う制限方式へ置き換えてください。クライアントから `system` ロールを送ることはできません。応答には `reply`、`provider`、`model` が含まれます。
 
 
-## 公開チャットAPI（Supabaseなし・一時セッション）
+## 公開チャットAPI（匿名一時セッション + Cloudflare D1）
 
-公開チャット画面はCloudflare Worker `https://bitkun.cc.cd/v1/chat` を使用します。WorkerにはWorkers AIの `AI` バインディングだけを接続し、Supabase認証・D1会話保存・サーバー側会話履歴を使用しません。
+公開チャットはCloudflare Worker `kuro-ai-chat-api`（`https://bitkun.cc.cd`）とD1データベース `ai-chat-history` を使用します。Supabase認証やアカウント登録は必要ありません。
 
-チャット履歴はブラウザのReactメモリ上だけに置きます。ページを閉じる・再読み込みする・別ページへ移動すると履歴を破棄します。ブラウザの `localStorage` や `sessionStorage` には保存せず、Workerも会話内容をデータベースへ書き込みません。AIへの応答生成時には、その会話の直近履歴をリクエストに含めますが、Workerはリクエスト処理後に保存しません。
+### セッションとデータ保持
+- ページを開くたびにWorkerが暗号学的にランダムな匿名トークンを発行します。トークン本体はタブの `sessionStorage` に置き、D1にはSHA-256ハッシュだけを保存します。
+- タブごとに別セッションを作成します。セッションの所有者IDはランダムに生成し、氏名・メールアドレス・アカウント情報は収集しません。
+- 会話データは既存の `users` / `conversations` / `messages` テーブルに保存し、`guest_sessions` で匿名セッションと有効期限を管理します。
+- ページ終了時は `sendBeacon` で削除を要求します。ブラウザ終了時の通信は保証されないため、最終操作から30分で失効し、5分ごとのCronで期限切れデータを削除します。アクティブなタブは10分ごとに有効期限を更新します。
+- ページの再読み込みでも新しいセッションを作成します。ブラウザの強制終了などで終了通知が届かない場合も、期限切れ削除が残ります。
 
-Cloudflare側のWorkerソースは `cloudflare/worker.js` です。Cloudflare DashboardまたはWorker APIで `AI` bindingを追加し、モデル `@cf/zai-org/glm-4.7-flash` を呼び出します。Worker APIは `GET /health` と `POST /v1/chat` を提供します。
+### AIに送信する履歴
+ブラウザから会話履歴を送信しません。WorkerがD1から同一セッション・同一チャットの直近6メッセージを取得し、最新の質問と合わせてAIへ送信します。D1にはアクティブなセッション中の会話を保存し、1チャット最大200メッセージを保持します。直近6メッセージより古い会話の自動要約は、現段階ではまだ行いません。
 
-フロントエンドの接続先は `frontend/.env.example` の `NEXT_PUBLIC_API_URL` で指定します。既定値は `https://bitkun.cc.cd/v1` です。ローカルでNext.jsを実行する場合も公開Workerを使う設定にしています。
+### D1マイグレーション
+既存の `ai-chat-history` データベースに匿名セッション管理テーブルを追加します。
 
-画面終了時のブラウザ内データ消去はクライアント側で行われます。ブラウザが強制終了される場合でも、会話履歴そのものをサーバーへ保存しないため、終了通知の送信成功には依存しません。なお、モデルへの入力は応答生成のためCloudflare Workers AIへ一時的に送信されます。
+```sh
+npx wrangler d1 migrations apply ai-chat-history --remote --config cloudflare/wrangler.d1.toml
+```
+
+`cloudflare/wrangler.d1.toml` はD1マイグレーション専用の設定です。Worker本体のデプロイ設定（既存の `AI` / `ASSETS` バインディング）はCloudflare側で維持します。WorkerにはD1バインディング `DB` とCron Trigger `*/5 * * * *` を設定します。
+
+### API
+- `POST /v1/session`: 匿名セッションを作成
+- `POST /v1/session/heartbeat`: セッションの有効期限を更新
+- `POST /v1/session/close`: タブ終了時の削除要求
+- `GET /v1/conversations`: 現在のセッションのチャット一覧
+- `POST /v1/conversations`: チャットを作成
+- `GET /v1/conversations/:id`: チャット履歴を取得
+- `DELETE /v1/conversations/:id`: チャットを削除
+- `POST /v1/chat`: D1から直近履歴を読み込み、回答を生成・保存
+- `GET /health`: APIとD1バインディングのヘルスチェック
 
 ## 利用者向けチャット画面
 
