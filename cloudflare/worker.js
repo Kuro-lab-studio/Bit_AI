@@ -122,15 +122,17 @@ export default {
       return json(request, { detail: "Method not allowed" }, 405);
     }
 
-    if (url.pathname.startsWith("/v1/") && url.pathname !== "/v1/chat") {
+    if (url.pathname !== "/v1/chat") {
+      if (url.pathname.startsWith("/v1/")) {
+        return json(request, { detail: "Not found" }, 404);
+      }
+
+      if (request.method === "GET" || request.method === "HEAD") {
+        return env.ASSETS.fetch(request);
+      }
+
       return json(request, { detail: "Not found" }, 404);
     }
-
-    if (request.method === "GET" || request.method === "HEAD") {
-      return env.ASSETS.fetch(request);
-    }
-
-    return json(request, { detail: "Not found" }, 404);
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > 65_536) {
