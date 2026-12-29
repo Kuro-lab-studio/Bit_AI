@@ -1,0 +1,11 @@
+# D1 migration-only config.
+# Do not use this file to deploy the Worker; its existing AI and ASSETS bindings
+# are managed by the deployed Worker configuration.
+name = "kuro-ai-chat-api"
+compatibility_date = "2026-12-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-chat-history"
+database_id = "7aa35e2d-7470-44b9-86cc-d62b504d5de2"
+migrations_dir = "migrations"
