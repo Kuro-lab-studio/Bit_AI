@@ -111,51 +111,66 @@ main:not(.empty)~footer{height:auto}
       <button id="send" aria-label="送信">↑</button>
     </div>
   </main>
-  <footer>AIの回答は間違うことがあります。</footer>
+  <footer>会話履歴はこの画面を開いている間だけ保持され、閉じると消えます。AIの回答は間違うことがあります。</footer>
 </div>
 <script>
-/* ===== APIの接続先：ここだけ書き換える =====
-   自分のサーバーのURLを入れる（例 '/api/chat'）。
-   送る内容: { system: '指示文', messages: [{ role: 'user' | 'assistant', content: '...' }] }
-   返す内容: { reply: '回答の文章' }
-   APIキーはこのファイルに書かず、サーバー側に置く。 */
-const API_URL = '';
-
-/* ===== Bit Aiの性格と話し方（指示文） ===== */
-const SYSTEM = `あなたは「Bit Ai」。答えを渡すだけでなく、一緒に考える相棒です。
-- 相談には、まず一番大事なことを1つだけ聞き返す。
-- 材料がそろったら案を2〜3個出し、それぞれの良い点と困る点を添える。
-- 心配な点は正直に伝える。最後に決めるのは相手。
-- 事実を聞かれたときは、聞き返さずにすぐ答える。
-- やさしい日本語で短く。記号による装飾（Markdown）は使わない。
-回答の最後に、次のどれか1つを必ず付ける。
-[ask] 聞き返した、またはふつうに答えた
-[idea] 案を出した
-[done] 相手が何かを決めた`;
-
-// claude.ai上のページでは、API未接続でもClaudeが代わりに答える（お試し用）
-const trial = typeof window.claude?.use === 'function' ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+/* ===== 公開チャットAPI ===== */
+const API_URL = "https://bitkun.cc.cd/v1/chat";
 
 async function askBitAi(messages, signal) {
-  if (API_URL) {
-    const res = await fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({system: SYSTEM, messages}), signal});
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (typeof data.reply !== 'string') throw new Error('reply がありません');
-    return data.reply;
+  const latest = messages[messages.length - 1];
+  if (!latest || latest.role !== "user") {
+    throw new Error("送信するメッセージが見つかりません。");
   }
-  const sample = await trial;
-  signal.throwIfAborted();
-  if (!sample) return '（仮の回答）APIをつなぐと、ここにBit Aiの回答が表示されます。';
-  const turns = messages.map((m, i) => ({role: m.role, content: i ? m.content : SYSTEM + '\n\n---\n' + m.content}));
-  return (await sample(turns, {cache: false, signal})).text;
+
+  // APIへ送る履歴は直近20件・合計12,000文字以内にする。
+  let remaining = Math.max(0, 12_000 - latest.content.length);
+  const history = [];
+  for (const message of messages.slice(0, -1).slice(-20).reverse()) {
+    if (message.content.length > remaining) break;
+    history.unshift({ role: message.role, content: message.content });
+    remaining -= message.content.length;
+  }
+
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: latest.content, history }),
+    signal,
+  });
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
+  }
+  if (!response.ok) {
+    const detail = data && typeof data.detail === "string" ? data.detail : "AIサーバーでエラーが発生しました。";
+    throw new Error(detail);
+  }
+  if (typeof data.reply !== "string") {
+    throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
+  }
+  return data.reply;
 }
 
 /* ===== 画面の動き ===== */
 const $ = id => document.getElementById(id);
 let chats = [], current = null, ctrl = null;
-try { const v = JSON.parse(localStorage.getItem('bitai')); if (Array.isArray(v)) chats = v; } catch {}
-const save = () => { try { localStorage.setItem('bitai', JSON.stringify(chats)); } catch {} };
+// 以前の版が保存した履歴を削除し、この版では永続保存しない。
+try {
+  localStorage.removeItem("bitai");
+  localStorage.removeItem("bitai-chats");
+} catch {}
+window.addEventListener("pagehide", () => {
+  ctrl?.abort();
+  ctrl = null;
+  chats = [];
+  current = null;
+  $("text").value = "";
+  render();
+});
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -169,7 +184,7 @@ function render(note) {
     const open = el('button', '', c.title), del = el('button', '', '×');
     del.setAttribute('aria-label', '削除');
     open.onclick = () => { current = c; $('side').classList.remove('open'); render(); };
-    del.onclick = () => { chats = chats.filter(x => x !== c); if (current === c) { ctrl?.abort(); current = null; } save(); render(); };
+    del.onclick = () => { chats = chats.filter(x => x !== c); if (current === c) { ctrl?.abort(); ctrl = null; current = null; } render(); };
     row.append(open, del);
     return row;
   }));
@@ -190,7 +205,7 @@ async function submit() {
   chat.messages.push({role: 'user', content: text});
   $('text').value = ''; $('text').style.height = 'auto';
   const mine = ctrl = new AbortController();
-  save(); render({chat, text: '考えています…'});
+  render({chat, text: '考えています…'});
   window.buddy?.('think');
   let note;
   try {
@@ -198,17 +213,18 @@ async function submit() {
     const tag = reply.match(/\s*\[(ask|idea|done)\]\s*$/);
     chat.messages.push({role: 'assistant', content: tag ? reply.slice(0, tag.index) : reply});
     window.buddy?.(tag ? tag[1] : 'ask');
-    save();
+    
   } catch (e) {
     window.buddy?.('');
     note = {chat, text: mine.signal.aborted ? '停止しました。'
-      : e.code === 'rate_limited' ? '利用が混み合っています。少し待ってから送ってください。'
-      : e.code === 'not_granted' ? 'AIの利用が許可されていないため、回答できません。'
-      : '回答を取得できませんでした。もう一度送ってください。'};
+      : e instanceof TypeError ? 'AIサーバーに接続できませんでした。通信環境を確認してください。'
+      : e instanceof Error && e.message ? e.message : '回答を取得できませんでした。もう一度送ってください。'};
     console.error(e);
   }
-  ctrl = null;
-  render(note);
+  if (ctrl === mine) {
+    ctrl = null;
+    render(note);
+  }
 }
 
 $('send').onclick = () => ctrl ? ctrl.abort() : submit();
@@ -216,7 +232,7 @@ $('text').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
 };
 $('text').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
-$('new').onclick = () => { current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
+$('new').onclick = () => { ctrl?.abort(); ctrl = null; current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
 $('menu').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
 $('main').onclick = () => $('side').classList.remove('open');
 render();

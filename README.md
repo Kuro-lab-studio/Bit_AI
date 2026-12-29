@@ -176,3 +176,9 @@ Cloudflare側のWorkerソースは `cloudflare/worker.js` です。Cloudflare Da
 フロントエンドの接続先は `frontend/.env.example` の `NEXT_PUBLIC_API_URL` で指定します。既定値は `https://bitkun.cc.cd/v1` です。ローカルでNext.jsを実行する場合も公開Workerを使う設定にしています。
 
 画面終了時のブラウザ内データ消去はクライアント側で行われます。ブラウザが強制終了される場合でも、会話履歴そのものをサーバーへ保存しないため、終了通知の送信成功には依存しません。なお、モデルへの入力は応答生成のためCloudflare Workers AIへ一時的に送信されます。
+
+## 利用者向けチャット画面
+
+リポジトリ直下の `index.html` を利用者画面の原本として使用します。Next.jsのトップページ (`/`) は `frontend/public/bit-ai.html` を全画面表示します。`npm run dev` と `npm run build` の前処理で原本を公開用フォルダーへ同期するため、画面を変更するときはルートの `index.html` を編集してください。
+
+利用者画面は `https://bitkun.cc.cd/v1/chat` に接続します。ブラウザー内の会話履歴は開いている間だけメモリーに保持し、ブラウザーを閉じたりページを離れたりすると消去します。会話内容を `localStorage` やサーバー上のデータベースへ保存しません。
