@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "cloudflare/**"
+      - "index.html"
       - ".github/workflows/cloudflare-worker-check.yml"
 
 jobs:
