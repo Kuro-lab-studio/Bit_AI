@@ -86,6 +86,27 @@ header,main,footer{position:relative;z-index:1}
 /* 会話中は下の余白をつめて、入力バーを下に置く */
 main:not(.empty){padding-bottom:8px}
 main:not(.empty)~footer{height:auto}
+
+/* ===== 回答モードセレクター ===== */
+.mode-picker{position:relative;z-index:8;width:100%;max-width:700px;display:flex;align-items:center}
+.mode-toggle{display:flex;align-items:center;gap:9px;border:2px solid var(--ink);border-radius:99px;background:#fff;padding:5px 12px;box-shadow:3px 3px 0 var(--pink);font-size:13px;font-weight:900}
+.mode-toggle .mode-label{color:var(--sub);font-weight:700}
+#mode-current{background:var(--yellow);border-radius:99px;padding:1px 9px}
+.mode-panel{position:absolute;left:0;bottom:calc(100% + 10px);width:min(560px,100%);max-height:min(62dvh,470px);overflow:auto;border:3px solid var(--ink);border-radius:18px;background:#fff;padding:14px;box-shadow:7px 7px 0 var(--blue);z-index:30}
+.mode-panel[hidden]{display:none}
+.mode-panel-head,.mode-panel-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mode-panel-head{margin-bottom:12px}
+.mode-panel-head strong{font-size:15px;font-weight:900}
+.mode-panel-head span,.mode-panel-foot span{font-size:11px;color:var(--sub)}
+.mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mode-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:58px;border:2px solid #dedee5;border-radius:12px;background:#fff;padding:8px;text-align:left}
+.mode-option[aria-pressed="true"]{border-color:var(--blue);background:#eef0ff;box-shadow:2px 2px 0 var(--pink)}
+.mode-option strong{font-size:12px;font-weight:900;line-height:1.35}
+.mode-option small{font-size:10px;color:var(--sub);line-height:1.35}
+.mode-panel-foot{margin-top:12px;padding-top:10px;border-top:1px solid #e5e5eb}
+#mode-reset{border:1px solid var(--ink);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:900}
+@media(max-width:540px){.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-panel{width:100%;padding:10px}.mode-toggle{font-size:12px}}
+
 </style>
 </head>
 <body>
@@ -106,7 +127,26 @@ main:not(.empty)~footer{height:auto}
   <main id="main" class="empty">
     <h2>今日は何をしましょうか？</h2>
     <div id="log" aria-live="polite"></div>
-    <div class="input">
+  
+    <div class="mode-picker">
+      <button id="mode-toggle" class="mode-toggle" type="button" aria-expanded="false" aria-controls="mode-panel">
+        <span class="mode-label">回答モード</span>
+        <strong id="mode-current">自動</strong>
+        <span aria-hidden="true">⌄</span>
+      </button>
+      <section id="mode-panel" class="mode-panel" aria-label="回答モードの選択" hidden>
+        <div class="mode-panel-head">
+          <strong>回答モードを選択</strong>
+          <span>最大3つまで併用できます</span>
+        </div>
+        <div id="mode-options" class="mode-grid"></div>
+        <div class="mode-panel-foot">
+          <span id="mode-summary" aria-live="polite">依頼に合わせて自動選択します</span>
+          <button id="mode-reset" type="button">自動に戻す</button>
+        </div>
+      </section>
+    </div>
+  <div class="input">
       <textarea id="text" rows="1" placeholder="質問を入力" aria-label="質問を入力"></textarea>
       <button id="send" aria-label="送信">↑</button>
     </div>
@@ -202,16 +242,85 @@ function closeSession() {
   try { sessionStorage.removeItem("bitai-session"); } catch {}
 }
 
-async function askBitAi(conversationId, message, signal) {
+async function askBitAi(conversationId, message, signal, modes = ["auto"]) {
   const data = await requestApi("/chat", {
     method: "POST",
-    body: { conversationId, message },
+    body: { conversationId, message, modes },
     signal,
   });
   if (typeof data.reply !== "string") {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
   }
   return data.reply;
+}
+
+
+const MODE_OPTIONS = [
+  { id: "auto", name: "自動", description: "依頼に合わせて選択" },
+  { id: "normal", name: "通常", description: "自然でバランスのよい回答" },
+  { id: "fast", name: "高速", description: "結論を短くすばやく" },
+  { id: "deep", name: "思考", description: "論点と根拠を丁寧に整理" },
+  { id: "research", name: "調査", description: "事実・不確実性・出典を重視" },
+  { id: "learning", name: "学習", description: "段階的な解説と理解を支援" },
+  { id: "coding", name: "開発", description: "実装・修正・デバッグ" },
+  { id: "creative", name: "創作", description: "発想とオリジナル表現" },
+  { id: "business", name: "ビジネス", description: "企画・運営・意思決定" },
+  { id: "math", name: "数学", description: "式・計算・証明を明確に" },
+  { id: "translation", name: "翻訳", description: "意味と自然さを両立" },
+  { id: "data", name: "データ分析", description: "数値・傾向・限界を分析" },
+  { id: "presentation", name: "プレゼン", description: "伝わる構成と要点整理" },
+  { id: "consultation", name: "相談", description: "状況整理と選択肢の検討" },
+  { id: "perspectives", name: "複数視点", description: "異なる立場から比較" },
+  { id: "critical", name: "批判的検証", description: "前提・矛盾・反証を確認" },
+  { id: "strategy", name: "戦略", description: "目標から実行計画を設計" },
+  { id: "simulation", name: "シミュレーション", description: "仮定別の結果を比較" },
+  { id: "deep_dive", name: "深掘り", description: "テーマを体系的に掘り下げる" },
+  { id: "brainstorm", name: "アイデア発散", description: "幅広い案を複数提案" },
+];
+let selectedModes = ["auto"];
+
+function modeLabel(modeIds) {
+  return modeIds.map(id => MODE_OPTIONS.find(mode => mode.id === id)?.name || id).join(" ＋ ");
+}
+
+function renderModePicker() {
+  const options = $("mode-options");
+  if (!options) return;
+  options.replaceChildren(...MODE_OPTIONS.map(mode => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mode-option";
+    button.dataset.mode = mode.id;
+    button.setAttribute("aria-pressed", String(selectedModes.includes(mode.id)));
+    const name = document.createElement("strong");
+    name.textContent = mode.name;
+    const description = document.createElement("small");
+    description.textContent = mode.description;
+    button.append(name, description);
+    return button;
+  }));
+  $("mode-current").textContent = modeLabel(selectedModes);
+  $("mode-summary").textContent = selectedModes[0] === "auto"
+    ? "依頼に合わせて自動選択します"
+    : "選択中: " + modeLabel(selectedModes);
+}
+
+function chooseMode(modeId) {
+  if (modeId === "auto") {
+    selectedModes = ["auto"];
+  } else {
+    const next = selectedModes.filter(id => id !== "auto");
+    if (next.includes(modeId)) {
+      selectedModes = next.filter(id => id !== modeId);
+    } else if (next.length < 3) {
+      selectedModes = [...next, modeId];
+    } else {
+      $("mode-summary").textContent = "併用できるのは3モードまでです";
+      return;
+    }
+    if (!selectedModes.length) selectedModes = ["auto"];
+  }
+  renderModePicker();
 }
 
 /* ===== 画面の動き ===== */
@@ -283,11 +392,14 @@ function render(note) {
   $('log').scrollTop = $('log').scrollHeight;
   $('send').textContent = ctrl ? '停止' : '↑';
   $('send').setAttribute('aria-label', ctrl ? '停止' : '送信');
+  renderModePicker();
 }
 
 async function submit() {
   const text = $('text').value.trim();
   if (!text || ctrl) return;
+  const modesForRequest = [...selectedModes];
+  const activeModeLabel = modeLabel(modesForRequest);
 
   $('text').value = '';
   $('text').style.height = 'auto';
@@ -321,7 +433,7 @@ async function submit() {
 
     chat.messages.push({role: 'user', content: text});
     render({chat, text: '考えています…'});
-    const reply = await askBitAi(chat.id, text, mine.signal);
+    const reply = await askBitAi(chat.id, text, mine.signal, modesForRequest);
     const tag = reply.match(/\s*\[(ask|idea|done)\]\s*$/);
     chat.messages.push({role: 'assistant', content: tag ? reply.slice(0, tag.index) : reply});
     window.buddy?.(tag ? tag[1] : 'ask');
@@ -346,6 +458,23 @@ $('text').onkeydown = e => {
 $('text').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
 $('new').onclick = () => { ctrl?.abort(); ctrl = null; current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
 $('menu').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
+$('mode-toggle').onclick = () => {
+  const opening = $('mode-panel').hidden;
+  $('mode-panel').hidden = !opening;
+  $('mode-toggle').setAttribute('aria-expanded', String(opening));
+};
+$('mode-options').onclick = event => {
+  const button = event.target.closest('button[data-mode]');
+  if (button) chooseMode(button.dataset.mode);
+};
+$('mode-reset').onclick = () => chooseMode('auto');
+$('mode-panel').onkeydown = event => {
+  if (event.key === 'Escape') {
+    $('mode-panel').hidden = true;
+    $('mode-toggle').setAttribute('aria-expanded', 'false');
+    $('mode-toggle').focus();
+  }
+};
 $('main').onclick = () => $('side').classList.remove('open');
 render();
 
