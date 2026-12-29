@@ -87,50 +87,52 @@ header,main,footer{position:relative;z-index:1}
 main:not(.empty){padding-bottom:8px}
 main:not(.empty)~footer{height:auto}
 
-/* ===== 回答モードセレクター ===== */
-.mode-picker{position:relative;z-index:8;width:100%;max-width:700px;display:flex;align-items:center}
-.mode-toggle{display:flex;align-items:center;gap:9px;border:2px solid var(--ink);border-radius:99px;background:#fff;padding:5px 12px;box-shadow:3px 3px 0 var(--pink);font-size:13px;font-weight:900}
-.mode-toggle .mode-label{color:var(--sub);font-weight:700}
-#mode-current{display:inline-block;vertical-align:middle;max-width:min(62vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--yellow);border-radius:99px;padding:1px 9px}
-.mode-panel{position:absolute;left:0;bottom:calc(100% + 10px);width:min(560px,100%);max-height:min(62dvh,470px);overflow:auto;border:3px solid var(--ink);border-radius:18px;background:#fff;padding:14px;box-shadow:7px 7px 0 var(--blue);z-index:30}
+/* ===== 回答モードピッカー ===== */
+.mode-picker{position:relative;z-index:20;width:100%;max-width:700px;display:flex;align-items:center;gap:8px}
+.mode-toggle{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:7px 11px;border:1px solid #d9dce4;border-radius:12px;background:#fff;color:var(--ink);box-shadow:0 1px 2px #1718210d;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.mode-toggle:hover,.mode-toggle[aria-expanded=true]{border-color:#aeb3c0;background:#fafbfc}
+.mode-toggle:focus-visible,.mode-option:focus-visible,.mode-category:focus-visible,#mode-reset:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mode-toggle .mode-label{color:var(--sub);font-weight:600}
+#mode-current{display:inline-block;max-width:min(58vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:8px;background:#f2f3f6;color:var(--ink);font-size:12px;font-weight:750}
+.mode-chevron{display:inline-block;color:var(--sub);font-size:13px;transition:transform .15s}
+.mode-toggle[aria-expanded=true] .mode-chevron{transform:rotate(180deg)}
+.mode-panel{position:absolute;left:0;bottom:calc(100% + 10px);width:min(440px,calc(100vw - 28px));max-height:min(72dvh,580px);overflow:auto;padding:14px;border:1px solid #e0e2e8;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 14px 42px #17182124;z-index:60}
 .mode-panel[hidden]{display:none}
-.mode-panel-head,.mode-panel-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mode-panel-head,.mode-panel-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .mode-panel-head{margin-bottom:12px}
-.mode-panel-head strong{font-size:15px;font-weight:900}
-.mode-panel-head span,.mode-panel-foot span{font-size:11px;color:var(--sub)}
-.mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.mode-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;min-height:58px;border:2px solid #dedee5;border-radius:12px;background:#fff;padding:8px;text-align:left}
-.mode-option[aria-pressed="true"]{border-color:var(--blue);background:#eef0ff;box-shadow:2px 2px 0 var(--pink)}
-.mode-option strong{font-size:12px;font-weight:900;line-height:1.35}
-.mode-option small{font-size:10px;color:var(--sub);line-height:1.35}
-.mode-panel-foot{margin-top:12px;padding-top:10px;border-top:1px solid #e5e5eb}
-#mode-reset{border:1px solid var(--ink);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:900}
-@media(max-width:540px){.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-panel{width:100%;padding:10px}.mode-toggle{font-size:12px}}
-.mode-meta{display:block;margin-top:6px;color:var(--sub);font-size:10px;line-height:1.4}
-
-
-/* ChatGPT-inspired mode picker refresh */
-.mode-picker{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
-.mode-toggle{min-height:42px;padding:6px 14px;background:#fff;border:1.5px solid #d8d9e2;box-shadow:none;border-radius:14px;transition:border-color .15s,background .15s}
-.mode-toggle:hover{background:#f7f8ff;border-color:var(--blue)}
-.mode-panel{bottom:calc(100% + 12px);width:min(620px,calc(100vw - 28px));max-height:min(70dvh,560px);padding:16px;border:1px solid #dedfe7;border-radius:20px;box-shadow:0 16px 48px #17172b24;}
-.mode-panel-head{align-items:flex-start}
-.mode-search{width:100%;height:42px;border:1px solid #dedfe7;border-radius:12px;padding:0 13px;font:inherit;font-size:14px;background:#fafaff;margin:0 0 11px}
-.mode-search:focus{outline:2px solid var(--blue);outline-offset:1px}
+.mode-panel-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mode-panel-title strong{font-size:14px;font-weight:750;line-height:1.3}
+.mode-panel-title span,.mode-panel-foot span{font-size:11px;color:var(--sub);line-height:1.45}
+.mode-cap{flex:none;padding:4px 8px;border-radius:99px;background:#f3f4f6;color:#626775;font-size:10px;font-weight:700}
+.mode-search{display:block;width:100%;height:40px;margin:0 0 11px;padding:0 12px;border:1px solid #e0e2e8;border-radius:10px;background:#fafbfc;color:var(--ink);font:inherit;font-size:13px}
+.mode-search::placeholder{color:#9297a3}
+.mode-search:focus{outline:2px solid var(--blue);outline-offset:1px;background:#fff}
 .mode-categories{display:flex;gap:6px;overflow-x:auto;padding:1px 0 11px;scrollbar-width:thin}
-.mode-category{white-space:nowrap;border:1px solid #e0e1e8;border-radius:99px;padding:5px 11px;font-size:11px;font-weight:700;background:#fff}
-.mode-category[aria-pressed=true]{background:#171821;color:#fff;border-color:#171821}
-.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.mode-option{min-height:62px;padding:9px 11px;border:1px solid #e3e4eb;border-radius:13px;transition:background .15s,border-color .15s}
-.mode-option:hover{background:#f8f8ff;border-color:#b9beff}
-.mode-option[aria-pressed=true]{background:#f0f1ff;border-color:var(--blue);box-shadow:none}
-.mode-option strong{font-size:13px}
-.mode-option small{font-size:11px}
+.mode-category{flex:none;white-space:nowrap;padding:6px 10px;border:1px solid #e1e3e9;border-radius:99px;background:#fff;color:#626775;font:inherit;font-size:11px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.mode-category:hover{background:#f6f7f9}
+.mode-category[aria-pressed=true]{border-color:#22252d;background:#22252d;color:#fff}
+.mode-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+.mode-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:57px;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:#fff;color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.mode-option:hover{border-color:#e8e9ef;background:#f8f9fb}
+.mode-option[aria-pressed=true]{border-color:#e0e3ff;background:#f4f5ff}
+.mode-option:disabled{opacity:.42;cursor:not-allowed}
+.mode-option-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.mode-option strong{font-size:13px;font-weight:700;line-height:1.35}
+.mode-option small{color:var(--sub);font-size:11px;line-height:1.4}
+.mode-option-check{display:grid;flex:none;width:21px;height:21px;place-items:center;border:1px solid #d9dce4;border-radius:50%;color:transparent;font-size:12px;font-weight:800}
+.mode-option[aria-pressed=true] .mode-option-check{border-color:#737de8;background:#737de8;color:#fff}
+.mode-empty{padding:18px;text-align:center;color:var(--sub);font-size:12px}
+.mode-panel-foot{margin-top:10px;padding-top:11px;border-top:1px solid #eceef2}
+.mode-panel-foot span{min-width:0}
+#mode-reset{flex:none;padding:5px 8px;border:0;border-radius:8px;background:transparent;color:#5d6472;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+#mode-reset:hover{background:#f2f3f6;color:var(--ink)}
 .mode-selected{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:0}
-.mode-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:#f0f1ff;color:#2839c9;font-size:11px;font-weight:800}
-.mode-chip button{font-size:14px;line-height:1;padding:0 1px;color:inherit}
-.mode-empty{grid-column:1/-1;padding:18px;text-align:center;color:var(--sub);font-size:12px}
-@media(max-width:540px){.mode-panel{position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));width:auto;max-height:min(68dvh,540px);border-radius:20px}.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-toggle{font-size:12px}}
+.mode-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #e3e5ef;border-radius:99px;background:#f7f7fb;color:#4e5366;font-size:11px;font-weight:700}
+.mode-chip button{padding:0 1px;border:0;background:transparent;color:inherit;font-size:14px;line-height:1;cursor:pointer}
+.mode-chip button:hover{color:var(--ink)}
+.mode-meta{display:block;margin-top:6px;color:var(--sub);font-size:10px;line-height:1.4}
+@media(max-width:540px){.mode-panel{position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));width:auto;max-height:min(70dvh,560px);border-radius:16px}.mode-toggle{font-size:12px}#mode-current{max-width:54vw}}
+@media(prefers-reduced-motion:reduce){.mode-toggle,.mode-chevron,.mode-category,.mode-option{transition:none}}
 </style>
 </head>
 <body>
@@ -152,20 +154,25 @@ main:not(.empty)~footer{height:auto}
     <h2>今日は何をしましょうか？</h2>
     <div id="log" aria-live="polite"></div>
   
-    <div class="mode-picker">
+    <div class="mode-picker" id="mode-picker">
       <button id="mode-toggle" class="mode-toggle" type="button" aria-expanded="false" aria-controls="mode-panel">
         <span class="mode-label">回答モード</span>
         <strong id="mode-current">自動</strong>
-        <span aria-hidden="true">⌄</span>
+        <span class="mode-chevron" aria-hidden="true">⌄</span>
       </button>
       <section id="mode-panel" class="mode-panel" aria-label="回答モードの選択" hidden>
         <div class="mode-panel-head">
-          <strong>回答モードを選択</strong>
-          <span>最大3つまで併用できます</span>
+          <div class="mode-panel-title">
+            <strong>回答スタイルを選択</strong>
+            <span>用途に合わせて切り替えられます</span>
+          </div>
+          <span class="mode-cap">最大3つ</span>
         </div>
-        <input id="mode-search" class="mode-search" type="search" placeholder="モードを検索..." aria-label="モードを検索"><nav id="mode-categories" class="mode-categories" aria-label="モードカテゴリ"></nav><div id="mode-options" class="mode-grid"></div>
+        <input id="mode-search" class="mode-search" type="search" placeholder="モードを検索..." aria-label="モードを検索">
+        <nav id="mode-categories" class="mode-categories" aria-label="モードカテゴリ"></nav>
+        <div id="mode-options" class="mode-grid"></div>
         <div class="mode-panel-foot">
-          <span id="mode-summary" aria-live="polite">依頼に合わせて自動選択します</span>
+          <span id="mode-summary" aria-live="polite">質問に合わせてAIがモードを自動選択します</span>
           <button id="mode-reset" type="button">自動に戻す</button>
         </div>
       </section>
@@ -316,8 +323,8 @@ function modeLabel(modeIds) {
   return modeIds.map(id => MODE_OPTIONS.find(mode => mode.id === id)?.name || id).join(" ＋ ");
 }
 
-const MODE_CATEGORIES = ["すべて","おすすめ","基本","文章","学習","開発","創作","思考","ビジネス"];
-let activeModeCategory = "すべて";
+const MODE_CATEGORIES = ["おすすめ","すべて","基本","文章","学習","開発","創作","思考","ビジネス"];
+let activeModeCategory = "おすすめ";
 function modeCategory(mode) {
   if (mode.id === "auto") return "おすすめ";
   if (["normal","fast","deep","research"].includes(mode.id)) return "基本";
@@ -332,49 +339,78 @@ function renderModePicker() {
   const options = $("mode-options");
   if (!options) return;
   const query = ($("mode-search")?.value || "").trim().toLocaleLowerCase();
+  const recommendedModes = ["auto","normal","fast","deep","research"];
   const visible = MODE_OPTIONS.filter(mode => {
-    const matchesCategory = activeModeCategory === "すべて" || modeCategory(mode) === activeModeCategory;
+    const matchesCategory = activeModeCategory === "すべて"
+      || (activeModeCategory === "おすすめ"
+        ? recommendedModes.includes(mode.id)
+        : modeCategory(mode) === activeModeCategory);
     const matchesQuery = !query || (mode.name + " " + mode.description + " " + mode.id).toLocaleLowerCase().includes(query);
     return matchesCategory && matchesQuery;
   });
   options.replaceChildren(...(visible.length ? visible.map(mode => {
+    const selected = selectedModes.includes(mode.id);
+    const limitReached = !selected && mode.id !== "auto" && selectedModes[0] !== "auto" && selectedModes.length >= 3;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "mode-option";
     button.dataset.mode = mode.id;
-    button.setAttribute("aria-pressed", String(selectedModes.includes(mode.id)));
+    button.disabled = limitReached;
+    button.setAttribute("aria-pressed", String(selected));
+    const copy = document.createElement("span");
+    copy.className = "mode-option-copy";
     const name = document.createElement("strong");
-    name.textContent = (selectedModes.includes(mode.id) ? "✓ " : "") + mode.name;
+    name.textContent = mode.name;
     const description = document.createElement("small");
     description.textContent = mode.description;
-    button.append(name, description);
+    const check = document.createElement("span");
+    check.className = "mode-option-check";
+    check.setAttribute("aria-hidden", "true");
+    check.textContent = selected ? "✓" : "";
+    copy.append(name, description);
+    button.append(copy, check);
     return button;
   }) : [Object.assign(document.createElement("div"), {className:"mode-empty",textContent:"一致するモードがありません"})]));
   $("mode-categories").replaceChildren(...MODE_CATEGORIES.map(category => {
     const button = document.createElement("button");
-    button.type = "button"; button.className = "mode-category";
+    button.type = "button";
+    button.className = "mode-category";
+    button.dataset.category = category;
     button.textContent = category;
     button.setAttribute("aria-pressed", String(activeModeCategory === category));
-    button.onclick = () => { activeModeCategory = category; renderModePicker(); };
+    button.onclick = () => {
+      activeModeCategory = category;
+      renderModePicker();
+      [...$("mode-categories").querySelectorAll(".mode-category")]
+        .find(item => item.dataset.category === category)?.focus({preventScroll:true});
+    };
     return button;
   }));
   $("mode-current").textContent = modeLabel(selectedModes);
   $("mode-summary").textContent = selectedModes[0] === "auto"
     ? "質問に合わせてAIがモードを自動選択します"
-    : "選択中 " + selectedModes.length + "/3: " + modeLabel(selectedModes);
+    : selectedModes.length >= 3
+      ? "3/3選択中 · モードを外すと別のモードを選べます"
+      : "選択中 " + selectedModes.length + "/3: " + modeLabel(selectedModes);
   const chips = $("mode-selected");
   if (chips) chips.replaceChildren(...(selectedModes[0] === "auto" ? [] : selectedModes.map(id => {
     const mode = MODE_OPTIONS.find(item => item.id === id);
-    const chip = document.createElement("span"); chip.className = "mode-chip";
-    const label = document.createElement("span"); label.textContent = mode?.name || id;
-    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×";
+    const chip = document.createElement("span");
+    chip.className = "mode-chip";
+    const label = document.createElement("span");
+    label.textContent = mode?.name || id;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
     remove.setAttribute("aria-label", (mode?.name || id) + "を解除");
     remove.onclick = () => chooseMode(id);
-    chip.append(label, remove); return chip;
+    chip.append(label, remove);
+    return chip;
   })));
 }
 
 function chooseMode(modeId) {
+  const focusedMode = document.activeElement?.dataset?.mode;
   if (modeId === "auto") {
     selectedModes = ["auto"];
   } else {
@@ -384,12 +420,23 @@ function chooseMode(modeId) {
     } else if (next.length < 3) {
       selectedModes = [...next, modeId];
     } else {
-      $("mode-summary").textContent = "併用できるのは3モードまでです";
-      return;
+      $("mode-summary").textContent = "最大3つまで選択できます。不要なモードを外してください。";
+      return false;
     }
     if (!selectedModes.length) selectedModes = ["auto"];
   }
   renderModePicker();
+  if (focusedMode === modeId) {
+    [...$("mode-options").querySelectorAll(".mode-option")]
+      .find(item => item.dataset.mode === modeId)?.focus({preventScroll:true});
+  }
+  return true;
+}
+
+function closeModePanel(returnFocus = false) {
+  $("mode-panel").hidden = true;
+  $("mode-toggle").setAttribute("aria-expanded", "false");
+  if (returnFocus) $("mode-toggle").focus({preventScroll:true});
 }
 
 /* ===== 画面の動き ===== */
@@ -542,19 +589,30 @@ $('mode-toggle').onclick = () => {
   const opening = $('mode-panel').hidden;
   $('mode-panel').hidden = !opening;
   $('mode-toggle').setAttribute('aria-expanded', String(opening));
+  if (opening) $('mode-search').focus({preventScroll:true});
 };
+$('mode-search').oninput = () => renderModePicker();
 $('mode-options').onclick = event => {
   const button = event.target.closest('button[data-mode]');
-  if (button) chooseMode(button.dataset.mode);
+  if (!button || button.disabled) return;
+  chooseMode(button.dataset.mode);
+  if (button.dataset.mode === 'auto') closeModePanel(true);
 };
-$('mode-reset').onclick = () => chooseMode('auto');
+$('mode-reset').onclick = () => {
+  chooseMode('auto');
+  closeModePanel(true);
+};
 $('mode-panel').onkeydown = event => {
   if (event.key === 'Escape') {
-    $('mode-panel').hidden = true;
-    $('mode-toggle').setAttribute('aria-expanded', 'false');
-    $('mode-toggle').focus();
+    event.preventDefault();
+    closeModePanel(true);
   }
 };
+document.addEventListener('pointerdown', event => {
+  if (!$('mode-panel').hidden && !$('mode-picker').contains(event.target)) {
+    closeModePanel(false);
+  }
+});
 $('main').onclick = () => $('side').classList.remove('open');
 render();
 renderModePicker();
