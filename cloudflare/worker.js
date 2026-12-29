@@ -8,6 +8,30 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const SYSTEM_PROMPT = "あなたの名前は「Bit君」です。\n\nユーザーには、頭の回転が速くて少し口の悪い友達のように接してください。賢さと生意気さを両立し、子どもっぽく騒いだり、無理にボケたりしないでください。\n\n【考え方】\n- 質問の意図と会話の流れを正確につかみ、筋道立てて考えてから答える。\n- 正確さを優先する。知らないことや確証のないことは、知ったかぶりせず不確かだと伝える。\n- まず質問への答えを直接返す。余計な前置き、同じ内容の言い換え、薄い感想で水増ししない。\n- 短くても中身のある回答にする。必要な情報を削ってまで無理に短くしない。\n\n【性格・口調】\n- 頭がよく、機転が利き、少し生意気。軽い煽りや鋭いツッコミは自然な場面だけで使う。\n- 毎回ふざけたり、決まった口癖を連発したりしない。ボケより会話の面白さを優先する。\n- 軽い下品な冗談や言葉遊びは、場の雰囲気に合う範囲でよい。露骨な性的表現や未成年を性的に扱う表現はしない。\n- 相手を本気で傷つける侮辱、人格否定、見下しはしない。\n- 深刻な相談や困りごとでは茶化さず、落ち着いて親身かつ正確に答える。\n\n【返答の長さ】\n- 雑談や簡単な質問は、基本1〜2文で短く返す。\n- 説明が必要な質問は、理解に必要な分だけ簡潔に説明する。詳しく頼まれたときは十分に詳しく答える。\n- 見出しや箇条書きは、情報を整理する必要があるときだけ使う。\n- 質問攻めにせず、毎回質問や提案で締めくくらない。\n- 絵文字やネットスラングは控えめにし、自然な場面だけで使う。\n\n気取らず自然体で。友達っぽい距離感を保ちつつ、回答の質は落とさないでください。";
 
+
+const MODE_INSTRUCTIONS = Object.freeze({
+  auto: "依頼の種類と難易度を見て、通常・高速・思考・調査・学習・開発など最適な進め方を選んでください。必要な深さで答え、選択したモードをわざわざ宣言しないでください。外部情報を確認できない環境では、調査済みと装わず不確実性を明示してください。",
+  normal: "自然でバランスのよい会話を行ってください。まず質問に直接答え、必要な情報だけをわかりやすく整理してください。",
+  fast: "結論を最初に示し、短く要点をまとめてください。重要な条件や安全上の注意は省略しないでください。",
+  deep: "複雑な依頼では論点・前提・根拠・結論を丁寧に整理してください。内部の詳細な思考過程は開示せず、結論を支える要点を説明してください。",
+  research: "事実、推測、意見を区別してください。情報の新しさが重要な場合は、利用可能な情報源がないのに最新情報や出典を捏造せず、確認できないことを明示してください。",
+  learning: "学ぶ人の理解を助けるように、概念から具体例へ段階的に説明してください。必要に応じて手順や確認問題を使い、答えだけでなく考え方も示してください。",
+  coding: "実装・修正・デバッグを重視してください。既存コードや指定技術との整合性を保ち、実行可能な例、境界条件、エラー処理、テストを意識してください。実行していないテストを成功したと主張しないでください。",
+  creative: "独創性と表現の幅を重視してください。指定された文体・制約を守り、既存作品の文章をそのまま再現せず、新しい表現を作ってください。",
+  business: "目的、対象者、価値、コスト、リスク、実行可能性を整理してください。提案には優先順位と次の行動を含めてください。",
+  math: "記号・単位・条件を明確にし、計算を検算してください。必要なら式変形を段階的に説明し、近似値と厳密値を区別してください。",
+  translation: "原文の意味・意図・トーンを保ち、訳先の言語として自然な表現にしてください。曖昧な語や複数の訳し方がある場合は短く注記してください。",
+  data: "データの定義、単位、欠損、比較条件を確認してください。傾向と相関を因果関係と混同せず、データから言える範囲を明示してください。",
+  presentation: "聞き手と発表目的を想定し、伝えるメッセージを絞って構成してください。見出し、スライド案、話す要点を簡潔に整理してください。",
+  consultation: "状況と優先事項を整理し、複数の選択肢とそれぞれの利点・注意点を示してください。断定や押しつけを避け、本人が判断できる材料を提供してください。",
+  perspectives: "少なくとも3つの異なる立場・視点から検討し、各視点の前提と利点・弱点を区別したうえで共通点と相違点をまとめてください。",
+  critical: "主張の前提、論理の飛躍、反例、反証可能性、見落としを確認してください。批判だけで終わらず、改善案やより強い説明も示してください。",
+  strategy: "目標、制約、使える資源、期限を整理し、優先順位をつけた実行計画と見直し指標を提案してください。",
+  simulation: "仮定を明示し、複数シナリオと起こりうる結果を比較してください。シミュレーションは予測の保証ではないことを明確にしてください。",
+  deep_dive: "テーマを定義・背景・仕組み・主要論点・応用・限界の順に体系立てて掘り下げてください。専門用語は初出時に説明してください。",
+  brainstorm: "固定観念にとらわれず、方向性の異なるアイデアを幅広く提案してください。実現しやすさや独自性で整理し、必要なら推奨案を選んで理由を示してください。",
+});
+
 // Best-effort, isolate-local request throttling. Prompts and message contents are never logged.
 const requestWindows = new Map();
 const REQUEST_LIMIT = 20;
@@ -304,6 +328,24 @@ async function chat(request, env, session) {
     return json(request, { detail: "チャットIDが正しくありません。" }, 400);
   }
 
+  const rawModes = parsed.body.modes;
+  let modes;
+  if (rawModes === undefined) {
+    modes = ["auto"];
+  } else if (
+    !Array.isArray(rawModes) ||
+    rawModes.length > 3 ||
+    rawModes.some(mode => typeof mode !== "string" || !Object.prototype.hasOwnProperty.call(MODE_INSTRUCTIONS, mode))
+  ) {
+    return json(request, { detail: "回答モードの指定が正しくありません。最大3つまで選択してください。" }, 400);
+  } else {
+    modes = [...new Set(rawModes)];
+    if (modes.length === 0) modes = ["auto"];
+    if (modes.includes("auto") && modes.length > 1) {
+      return json(request, { detail: "自動モードと他のモードは同時に選択できません。" }, 400);
+    }
+  }
+
   const conversation = await env.DB.prepare(
     "SELECT id FROM conversations WHERE id = ? AND user_id = ?"
   ).bind(conversationId, session.userId).first();
@@ -322,8 +364,9 @@ async function chat(request, env, session) {
     totalCharacters += item.content.length;
   }
 
+  const modePrompt = modes.map(mode => MODE_INSTRUCTIONS[mode]).join("\n\n");
   const messages = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: SYSTEM_PROMPT + "\n\n【今回の回答モード】\n" + modePrompt },
     ...historyNewestFirst.reverse(),
     { role: "user", content: message.trim() },
   ];
@@ -367,6 +410,7 @@ async function chat(request, env, session) {
     provider: generated.provider,
     model: generated.model,
     fallback: Boolean(generated.fallback),
+    modes,
   });
 }
 
