@@ -221,8 +221,10 @@ async function submit() {
       : e instanceof Error && e.message ? e.message : '回答を取得できませんでした。もう一度送ってください。'};
     console.error(e);
   }
-  ctrl = null;
-  render(note);
+  if (ctrl === mine) {
+    ctrl = null;
+    render(note);
+  }
 }
 
 $('send').onclick = () => ctrl ? ctrl.abort() : submit();
