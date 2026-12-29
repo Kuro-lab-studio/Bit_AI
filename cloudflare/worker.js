@@ -75,7 +75,7 @@ async function runGroqFallback(env, messages) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages,
       max_completion_tokens: 1_024,
       temperature: 0.7,
@@ -231,7 +231,7 @@ export default {
         return json(request, {
           reply,
           provider: "groq",
-          model: "llama-3.3-70b-versatile",
+          model: "openai/gpt-oss-120b",
           fallback: true,
         });
       } catch {
