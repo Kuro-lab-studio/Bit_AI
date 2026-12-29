@@ -9,29 +9,6 @@ const requestWindows = new Map();
 const REQUEST_LIMIT = 20;
 const WINDOW_MS = 60_000;
 
-const home = `<!doctype html>
-<html lang="ja">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>Bit Ai</title>
-  <style>
-    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1120;color:#f4f7fb;font-family:system-ui,sans-serif;padding:24px}
-    main{max-width:620px;padding:36px;border:1px solid #314761;border-radius:20px;background:#101827}
-    h1{font-size:42px;margin:0 0 14px}p{line-height:1.8;color:#b8c6db}
-    a{color:#9cc3ff}
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Bit Ai</h1>
-    <p>チャットAPIは稼働しています。会話履歴は画面を閉じると消える一時セッション方式です。</p>
-    <p><a href="/health">API health</a></p>
-  </main>
-</body>
-</html>`;
-
 function headersFor(request) {
   const origin = request.headers.get("Origin");
   const headers = new Headers({
@@ -132,16 +109,6 @@ export default {
       return new Response(null, { status: 204, headers: headersFor(request) });
     }
 
-    if (url.pathname === "/" && request.method === "GET") {
-      return new Response(home, {
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "no-store, max-age=0",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
-    }
-
     if (url.pathname === "/health" && request.method === "GET") {
       return json(request, {
         ok: true,
@@ -151,9 +118,19 @@ export default {
       });
     }
 
-    if (url.pathname !== "/v1/chat" || request.method !== "POST") {
+    if (url.pathname === "/v1/chat" && request.method !== "POST") {
+      return json(request, { detail: "Method not allowed" }, 405);
+    }
+
+    if (url.pathname.startsWith("/v1/")) {
       return json(request, { detail: "Not found" }, 404);
     }
+
+    if (request.method === "GET" || request.method === "HEAD") {
+      return env.ASSETS.fetch(request);
+    }
+
+    return json(request, { detail: "Not found" }, 404);
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > 65_536) {
