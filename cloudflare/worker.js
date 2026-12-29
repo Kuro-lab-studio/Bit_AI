@@ -62,6 +62,40 @@ function isRateLimited(request) {
   return false;
 }
 
+
+async function runGroqFallback(env, messages) {
+  if (!env.GROQ_API_KEY) {
+    throw new Error("Groq fallback is not configured.");
+  }
+
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      messages,
+      max_completion_tokens: 1_024,
+      temperature: 0.7,
+      stream: false,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  if (!response.ok) {
+    throw new Error("Groq fallback request failed.");
+  }
+
+  const result = await response.json();
+  const reply = result?.choices?.[0]?.message?.content;
+  if (typeof reply !== "string" || !reply.trim()) {
+    throw new Error("Groq fallback returned an empty response.");
+  }
+  return reply.trim();
+}
+
 function validateChatBody(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { error: "リクエスト形式が正しくありません。" };
@@ -182,7 +216,7 @@ export default {
         result?.response ??
         null;
       if (typeof reply !== "string" || !reply.trim()) {
-        return json(request, { detail: "AIから空の応答が返されました。" }, 502);
+        throw new Error("Cloudflare Workers AI returned an empty response.");
       }
 
       return json(request, {
@@ -191,8 +225,18 @@ export default {
         model: MODEL,
       });
     } catch {
-      // Do not log request bodies, conversation text, or personal information.
-      return json(request, { detail: "AIサービスに接続できませんでした。もう一度お試しください。" }, 502);
+      // Fail over without logging prompts, conversation history, or credentials.
+      try {
+        const reply = await runGroqFallback(env, messages);
+        return json(request, {
+          reply,
+          provider: "groq",
+          model: "llama-3.3-70b-versatile",
+          fallback: true,
+        });
+      } catch {
+        return json(request, { detail: "AIサービスに接続できませんでした。もう一度お試しください。" }, 502);
+      }
     }
   },
 };
