@@ -155,6 +155,10 @@ main:not(.empty)~footer{height:auto}
     <div id="log" aria-live="polite"></div>
   
   <div class="input">
+      <select id="personality-select" class="mode-toggle" aria-label="Bit君の口調を選択">
+        <option value="fight">⚔️ けんか</option>
+        <option value="normal">💬 通常</option>
+      </select>
       <div class="mode-picker" id="mode-picker">
         <button id="mode-toggle" class="mode-toggle" type="button" aria-expanded="false" aria-controls="mode-panel" aria-label="回答モードを選択">
           <span class="mode-label">モード</span>
@@ -273,10 +277,10 @@ function closeSession() {
   try { sessionStorage.removeItem("bitai-session"); } catch {}
 }
 
-async function askBitAi(conversationId, message, signal, modes = ["auto"]) {
+async function askBitAi(conversationId, message, signal, modes = ["auto"], personality = "fight") {
   const data = await requestApi("/chat", {
     method: "POST",
-    body: { conversationId, message, modes },
+    body: { conversationId, message, modes, personality },
     signal,
   });
   if (typeof data.reply !== "string") {
@@ -317,6 +321,14 @@ const MODE_OPTIONS = [
   { id: "brainstorm", name: "アイデア発散", description: "幅広い案を複数提案" },
 ];
 let selectedModes = ["auto"];
+let selectedPersonality = (() => {
+  try {
+    return localStorage.getItem("bitai-personality") === "normal" ? "normal" : "fight";
+  } catch {
+    return "fight";
+  }
+})();
+$("personality-select").value = selectedPersonality;
 
 function modeLabel(modeIds) {
   return modeIds.map(id => MODE_OPTIONS.find(mode => mode.id === id)?.name || id).join(" ＋ ");
@@ -520,7 +532,8 @@ async function submit() {
   const text = $('text').value.trim();
   if (!text || ctrl) return;
   const modesForRequest = [...selectedModes];
-  const activeModeLabel = modeLabel(modesForRequest);
+  const personalityForRequest = selectedPersonality;
+  const activeModeLabel = (personalityForRequest === "normal" ? "通常口調" : "けんか口調") + "・" + modeLabel(modesForRequest);
 
   $('text').value = '';
   $('text').style.height = 'auto';
@@ -554,7 +567,7 @@ async function submit() {
 
     chat.messages.push({role: 'user', content: text});
     render({chat, text: '考えています…（' + activeModeLabel + '）'});
-    const generated = await askBitAi(chat.id, text, mine.signal, modesForRequest);
+    const generated = await askBitAi(chat.id, text, mine.signal, modesForRequest, personalityForRequest);
     const tag = generated.reply.match(/\s*\[(ask|idea|done)\]\s*$/);
     chat.messages.push({
       role: 'assistant',
@@ -584,6 +597,10 @@ $('text').onkeydown = e => {
 $('text').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
 $('new').onclick = () => { ctrl?.abort(); ctrl = null; current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
 $('menu').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
+$('personality-select').onchange = event => {
+  selectedPersonality = event.target.value === "normal" ? "normal" : "fight";
+  try { localStorage.setItem("bitai-personality", selectedPersonality); } catch {}
+};
 $('mode-toggle').onclick = () => {
   const opening = $('mode-panel').hidden;
   $('mode-panel').hidden = !opening;
