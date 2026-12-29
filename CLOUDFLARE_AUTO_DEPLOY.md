@@ -4,14 +4,15 @@
 
 ## 最初に1回だけ行う設定
 
-GitHub のリポジトリで **Settings → Secrets and variables → Actions → New repository secret** を開き、次の2つを登録してください。
+GitHub のリポジトリで **Settings → Secrets and variables → Actions → New repository secret** を開き、次のシークレットを1つ登録してください。
 
 | Name | Value |
 | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare アカウント ID |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API トークン |
 
 Cloudflare API トークンは、Cloudflare ダッシュボードの Account API Tokens から作成します。テンプレート **Edit Cloudflare Workers** を使い、対象アカウントだけに範囲を限定してください。トークンをソースコード、Issue、Pull Request、チャットに貼らないでください。
+
+アカウントIDはデプロイスクリプトに設定済みです。登録する必要はありません。
 
 ## デプロイ時に維持するもの
 
