@@ -122,7 +122,7 @@ export default {
       return json(request, { detail: "Method not allowed" }, 405);
     }
 
-    if (url.pathname.startsWith("/v1/")) {
+    if (url.pathname.startsWith("/v1/") && url.pathname !== "/v1/chat") {
       return json(request, { detail: "Not found" }, 404);
     }
 
