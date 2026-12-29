@@ -111,32 +111,26 @@ main:not(.empty)~footer{height:auto}
       <button id="send" aria-label="送信">↑</button>
     </div>
   </main>
-  <footer>会話履歴はこの画面を開いている間だけ保持され、閉じると消えます。AIの回答は間違うことがあります。</footer>
+  <footer>会話はタブごとの一時セッションとして保存され、タブを閉じると削除されます。通信できない場合も30分の有効期限で自動削除されます。AIの回答は間違うことがあります。</footer>
 </div>
 <script>
-/* ===== 公開チャットAPI ===== */
-const API_URL = "https://bitkun.cc.cd/v1/chat";
+/* ===== 匿名セッション付きD1チャットAPI ===== */
+const API_BASE = "https://bitkun.cc.cd/v1";
+const API_CHAT = API_BASE + "/chat";
+let sessionToken = null;
+let heartbeatTimer = null;
 
-async function askBitAi(messages, signal) {
-  const latest = messages[messages.length - 1];
-  if (!latest || latest.role !== "user") {
-    throw new Error("送信するメッセージが見つかりません。");
-  }
+async function requestApi(path, options = {}) {
+  if (!sessionToken) throw new Error("一時セッションが準備できていません。");
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", "Bearer " + sessionToken);
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
 
-  // APIへ送る履歴は直近20件・合計12,000文字以内にする。
-  let remaining = Math.max(0, 12_000 - latest.content.length);
-  const history = [];
-  for (const message of messages.slice(0, -1).slice(-20).reverse()) {
-    if (message.content.length > remaining) break;
-    history.unshift({ role: message.role, content: message.content });
-    remaining -= message.content.length;
-  }
-
-  const response = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message: latest.content, history }),
-    signal,
+  const response = await fetch(API_BASE + path, {
+    method: options.method || "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   });
 
   let data;
@@ -146,9 +140,71 @@ async function askBitAi(messages, signal) {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
   }
   if (!response.ok) {
-    const detail = data && typeof data.detail === "string" ? data.detail : "AIサーバーでエラーが発生しました。";
-    throw new Error(detail);
+    throw new Error(data && typeof data.detail === "string" ? data.detail : "AIサーバーでエラーが発生しました。");
   }
+  return data;
+}
+
+async function initializeSession() {
+  // ページ読み込みごとに新しいIDを発行し、複製タブも別セッションにする。
+  try { sessionStorage.removeItem("bitai-session"); } catch {}
+
+  const response = await fetch(API_BASE + "/session", { method: "POST" });
+  let data;
+  try { data = await response.json(); } catch {
+    throw new Error("一時セッションを作成できませんでした。");
+  }
+  if (!response.ok || typeof data.sessionToken !== "string") {
+    throw new Error(data && data.detail ? data.detail : "一時セッションを作成できませんでした。");
+  }
+
+  sessionToken = data.sessionToken;
+  try { sessionStorage.setItem("bitai-session", sessionToken); } catch {}
+
+  const result = await requestApi("/conversations");
+  chats = (result.conversations || []).map(item => ({
+    id: item.id,
+    title: item.title,
+    messages: [],
+    messagesLoaded: false,
+  }));
+  render();
+
+  heartbeatTimer = window.setInterval(() => {
+    requestApi("/session/heartbeat", { method: "POST", body: {} }).catch(error => {
+      console.warn("セッションの更新に失敗しました。", error);
+    });
+  }, 10 * 60 * 1000);
+}
+
+function closeSession() {
+  if (!sessionToken) return;
+  const body = JSON.stringify({ sessionToken });
+  const payload = new Blob([body], { type: "text/plain;charset=UTF-8" });
+  const queued = navigator.sendBeacon
+    ? navigator.sendBeacon(API_BASE + "/session/close", payload)
+    : false;
+
+  if (!queued) {
+    fetch(API_BASE + "/session/close", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  sessionToken = null;
+  if (heartbeatTimer) window.clearInterval(heartbeatTimer);
+  try { sessionStorage.removeItem("bitai-session"); } catch {}
+}
+
+async function askBitAi(conversationId, message, signal) {
+  const data = await requestApi("/chat", {
+    method: "POST",
+    body: { conversationId, message },
+    signal,
+  });
   if (typeof data.reply !== "string") {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
   }
@@ -158,12 +214,14 @@ async function askBitAi(messages, signal) {
 /* ===== 画面の動き ===== */
 const $ = id => document.getElementById(id);
 let chats = [], current = null, ctrl = null;
-// 以前の版が保存した履歴を削除し、この版では永続保存しない。
-try {
-  localStorage.removeItem("bitai");
-  localStorage.removeItem("bitai-chats");
-} catch {}
-window.addEventListener("pagehide", () => {
+
+const sessionReady = initializeSession().catch(error => {
+  console.error(error);
+  return false;
+});
+
+window.addEventListener("pagehide", event => {
+  if (!event.persisted) closeSession();
   ctrl?.abort();
   ctrl = null;
   chats = [];
@@ -183,8 +241,35 @@ function render(note) {
     const row = el('div', 'item' + (c === current ? ' on' : ''), '');
     const open = el('button', '', c.title), del = el('button', '', '×');
     del.setAttribute('aria-label', '削除');
-    open.onclick = () => { current = c; $('side').classList.remove('open'); render(); };
-    del.onclick = () => { chats = chats.filter(x => x !== c); if (current === c) { ctrl?.abort(); ctrl = null; current = null; } render(); };
+    open.onclick = async () => {
+      $('side').classList.remove('open');
+      try {
+        if (!c.messagesLoaded) {
+          const result = await requestApi("/conversations/" + encodeURIComponent(c.id));
+          c.messages = result.messages || [];
+          c.messagesLoaded = true;
+        }
+        current = c;
+        render();
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    del.onclick = async event => {
+      event.stopPropagation();
+      try {
+        await requestApi("/conversations/" + encodeURIComponent(c.id), { method: "DELETE" });
+        chats = chats.filter(x => x !== c);
+        if (current === c) {
+          ctrl?.abort();
+          ctrl = null;
+          current = null;
+        }
+        render();
+      } catch (error) {
+        console.error(error);
+      }
+    };
     row.append(open, del);
     return row;
   }));
@@ -200,27 +285,51 @@ function render(note) {
 async function submit() {
   const text = $('text').value.trim();
   if (!text || ctrl) return;
-  if (!current) { current = {title: text.slice(0, 24), messages: []}; chats.unshift(current); }
-  const chat = current;
-  chat.messages.push({role: 'user', content: text});
-  $('text').value = ''; $('text').style.height = 'auto';
+
+  $('text').value = '';
+  $('text').style.height = 'auto';
   const mine = ctrl = new AbortController();
-  render({chat, text: '考えています…'});
+  let chat = null;
+  render({chat: current, text: '考えています…'});
   window.buddy?.('think');
+
   let note;
   try {
-    const reply = await askBitAi(chat.messages, mine.signal);
+    const ready = await sessionReady;
+    if (!ready || !sessionToken) {
+      throw new Error("一時セッションを作成できませんでした。ページを再読み込みしてください。");
+    }
+
+    chat = current;
+    if (!chat) {
+      const created = await requestApi("/conversations", {
+        method: "POST",
+        body: { title: text.slice(0, 24) || "新しいチャット" },
+      });
+      chat = {
+        id: created.id,
+        title: created.title,
+        messages: [],
+        messagesLoaded: true,
+      };
+      chats.unshift(chat);
+      current = chat;
+    }
+
+    chat.messages.push({role: 'user', content: text});
+    render({chat, text: '考えています…'});
+    const reply = await askBitAi(chat.id, text, mine.signal);
     const tag = reply.match(/\s*\[(ask|idea|done)\]\s*$/);
     chat.messages.push({role: 'assistant', content: tag ? reply.slice(0, tag.index) : reply});
     window.buddy?.(tag ? tag[1] : 'ask');
-    
-  } catch (e) {
+  } catch (error) {
     window.buddy?.('');
-    note = {chat, text: mine.signal.aborted ? '停止しました。'
-      : e instanceof TypeError ? 'AIサーバーに接続できませんでした。通信環境を確認してください。'
-      : e instanceof Error && e.message ? e.message : '回答を取得できませんでした。もう一度送ってください。'};
-    console.error(e);
+    note = {chat: chat || current, text: mine.signal.aborted ? '停止しました。'
+      : error instanceof TypeError ? 'AIサーバーに接続できませんでした。通信環境を確認してください。'
+      : error instanceof Error && error.message ? error.message : '回答を取得できませんでした。もう一度送ってください。'};
+    console.error(error);
   }
+
   if (ctrl === mine) {
     ctrl = null;
     render(note);
@@ -236,6 +345,7 @@ $('new').onclick = () => { ctrl?.abort(); ctrl = null; current = null; $('side')
 $('menu').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
 $('main').onclick = () => $('side').classList.remove('open');
 render();
+
 </script>
 <script>
 (() => {
