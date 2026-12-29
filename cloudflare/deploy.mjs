@@ -11,11 +11,11 @@ const DATABASE_ID = "7aa35e2d-7470-44b9-86cc-d62b504d5de2";
 const COMPATIBILITY_DATE = "2026-12-26";
 const API_BASE = "https://api.cloudflare.com/client/v4";
 
-const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+const accountId = "4864dd99bab82efe35586fd8aa7a8abb";
 const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 
-if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) {
-  throw new Error("CLOUDFLARE_ACCOUNT_ID is missing or invalid.");
+if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+  throw new Error("The configured Cloudflare account ID is invalid.");
 }
 if (!apiToken) {
   throw new Error("CLOUDFLARE_API_TOKEN is missing.");
