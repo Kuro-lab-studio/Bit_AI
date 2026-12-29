@@ -261,6 +261,10 @@ const MODE_OPTIONS = [
   { id: "fast", name: "高速", description: "結論を短くすばやく" },
   { id: "deep", name: "思考", description: "論点と根拠を丁寧に整理" },
   { id: "research", name: "調査", description: "事実・不確実性・出典を重視" },
+  { id: "writing", name: "文章作成", description: "メール・記事・文面を作成" },
+  { id: "summary", name: "要約", description: "長い内容を要点に整理" },
+  { id: "analysis", name: "分析", description: "原因・比較・根拠を整理" },
+  { id: "planning", name: "計画", description: "手順・予定・実行計画を作成" },
   { id: "learning", name: "学習", description: "段階的な解説と理解を支援" },
   { id: "coding", name: "開発", description: "実装・修正・デバッグ" },
   { id: "creative", name: "創作", description: "発想とオリジナル表現" },
@@ -301,7 +305,7 @@ function renderModePicker() {
   }));
   $("mode-current").textContent = modeLabel(selectedModes);
   $("mode-summary").textContent = selectedModes[0] === "auto"
-    ? "依頼に合わせて自動選択します"
+    ? "依頼をAIが分類してモードを選択します"
     : "選択中: " + modeLabel(selectedModes);
 }
 
