@@ -328,7 +328,6 @@ let selectedPersonality = (() => {
     return "fight";
   }
 })();
-$("personality-select").value = selectedPersonality;
 
 function modeLabel(modeIds) {
   return modeIds.map(id => MODE_OPTIONS.find(mode => mode.id === id)?.name || id).join(" ＋ ");
@@ -453,6 +452,7 @@ function closeModePanel(returnFocus = false) {
 /* ===== 画面の動き ===== */
 const $ = id => document.getElementById(id);
 let chats = [], current = null, ctrl = null;
+$("personality-select").value = selectedPersonality;
 
 const sessionReady = initializeSession().catch(error => {
   console.error(error);
