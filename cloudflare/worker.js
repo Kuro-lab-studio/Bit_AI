@@ -334,7 +334,7 @@ async function selectAutoModes(env, message, history) {
         "単純な挨拶や雑談は normal、短い即答は fast、詳しい説明は deep または learning、",
         "最新情報や出典の確認が必要な依頼は research、文章の作成は writing、要点整理は summary、",
         "論点の検討は analysis、手順作成は planning を優先してください。",
-      ].join("\\n"),
+      ].join("\n"),
     },
     {
       role: "user",
