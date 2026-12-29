@@ -106,6 +106,7 @@ main:not(.empty)~footer{height:auto}
 .mode-panel-foot{margin-top:12px;padding-top:10px;border-top:1px solid #e5e5eb}
 #mode-reset{border:1px solid var(--ink);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:900}
 @media(max-width:540px){.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mode-panel{width:100%;padding:10px}.mode-toggle{font-size:12px}}
+.mode-meta{display:block;margin-top:6px;color:var(--sub);font-size:10px;line-height:1.4}
 
 </style>
 </head>
@@ -251,16 +252,24 @@ async function askBitAi(conversationId, message, signal, modes = ["auto"]) {
   if (typeof data.reply !== "string") {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
   }
-  return data.reply;
+  return {
+    reply: data.reply,
+    resolvedModes: Array.isArray(data.resolvedModes) ? data.resolvedModes : modes,
+    autoSelected: Boolean(data.autoSelected),
+  };
 }
 
 
 const MODE_OPTIONS = [
-  { id: "auto", name: "自動", description: "依頼に合わせて選択" },
+  { id: "auto", name: "自動", description: "AIが依頼内容から選択" },
   { id: "normal", name: "通常", description: "自然でバランスのよい回答" },
   { id: "fast", name: "高速", description: "結論を短くすばやく" },
   { id: "deep", name: "思考", description: "論点と根拠を丁寧に整理" },
   { id: "research", name: "調査", description: "事実・不確実性・出典を重視" },
+  { id: "writing", name: "文章作成", description: "メール・記事・文面を作成" },
+  { id: "summary", name: "要約", description: "長い内容を要点に整理" },
+  { id: "analysis", name: "分析", description: "原因・比較・根拠を整理" },
+  { id: "planning", name: "計画", description: "手順・予定・実行計画を作成" },
   { id: "learning", name: "学習", description: "段階的な解説と理解を支援" },
   { id: "coding", name: "開発", description: "実装・修正・デバッグ" },
   { id: "creative", name: "創作", description: "発想とオリジナル表現" },
@@ -301,7 +310,7 @@ function renderModePicker() {
   }));
   $("mode-current").textContent = modeLabel(selectedModes);
   $("mode-summary").textContent = selectedModes[0] === "auto"
-    ? "依頼に合わせて自動選択します"
+    ? "依頼をAIが分類してモードを選択します"
     : "選択中: " + modeLabel(selectedModes);
 }
 
@@ -387,7 +396,13 @@ function render(note) {
   }));
   const msgs = current ? current.messages : [];
   $('main').classList.toggle('empty', !msgs.length);
-  $('log').replaceChildren(...msgs.map(m => el('div', 'msg ' + m.role, m.content)));
+  $('log').replaceChildren(...msgs.map(m => {
+    const message = el('div', 'msg ' + m.role, m.content);
+    if (m.role === 'assistant' && m.autoSelected && Array.isArray(m.resolvedModes) && m.resolvedModes.length) {
+      message.append(el('small', 'mode-meta', '自動選択: ' + modeLabel(m.resolvedModes)));
+    }
+    return message;
+  }));
   if (note && note.chat === current) $('log').append(el('div', 'msg assistant' + (ctrl ? ' wait' : ''), note.text));
   $('log').scrollTop = $('log').scrollHeight;
   $('send').textContent = ctrl ? '停止' : '↑';
@@ -433,9 +448,14 @@ async function submit() {
 
     chat.messages.push({role: 'user', content: text});
     render({chat, text: '考えています…（' + activeModeLabel + '）'});
-    const reply = await askBitAi(chat.id, text, mine.signal, modesForRequest);
-    const tag = reply.match(/\s*\[(ask|idea|done)\]\s*$/);
-    chat.messages.push({role: 'assistant', content: tag ? reply.slice(0, tag.index) : reply});
+    const generated = await askBitAi(chat.id, text, mine.signal, modesForRequest);
+    const tag = generated.reply.match(/\s*\[(ask|idea|done)\]\s*$/);
+    chat.messages.push({
+      role: 'assistant',
+      content: tag ? generated.reply.slice(0, tag.index) : generated.reply,
+      resolvedModes: generated.resolvedModes,
+      autoSelected: generated.autoSelected,
+    });
     window.buddy?.(tag ? tag[1] : 'ask');
   } catch (error) {
     window.buddy?.('');
