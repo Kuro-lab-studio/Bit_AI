@@ -146,7 +146,8 @@ async function askBitAi(messages, signal) {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
   }
   if (!response.ok) {
-    throw new Error(typeof data.detail === "string" ? data.detail : "AIサーバーでエラーが発生しました。");
+    const detail = data && typeof data.detail === "string" ? data.detail : "AIサーバーでエラーが発生しました。";
+    throw new Error(detail);
   }
   if (typeof data.reply !== "string") {
     throw new Error("AIサーバーから正しい応答を受け取れませんでした。");
@@ -183,7 +184,7 @@ function render(note) {
     const open = el('button', '', c.title), del = el('button', '', '×');
     del.setAttribute('aria-label', '削除');
     open.onclick = () => { current = c; $('side').classList.remove('open'); render(); };
-    del.onclick = () => { chats = chats.filter(x => x !== c); if (current === c) { ctrl?.abort(); current = null; } render(); };
+    del.onclick = () => { chats = chats.filter(x => x !== c); if (current === c) { ctrl?.abort(); ctrl = null; current = null; } render(); };
     row.append(open, del);
     return row;
   }));
@@ -216,8 +217,7 @@ async function submit() {
   } catch (e) {
     window.buddy?.('');
     note = {chat, text: mine.signal.aborted ? '停止しました。'
-      : e.code === 'rate_limited' ? '利用が混み合っています。少し待ってから送ってください。'
-      : e.code === 'not_granted' ? 'AIの利用が許可されていないため、回答できません。'
+      : e instanceof TypeError ? 'AIサーバーに接続できませんでした。通信環境を確認してください。'
       : e instanceof Error && e.message ? e.message : '回答を取得できませんでした。もう一度送ってください。'};
     console.error(e);
   }
@@ -230,7 +230,7 @@ $('text').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
 };
 $('text').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
-$('new').onclick = () => { current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
+$('new').onclick = () => { ctrl?.abort(); ctrl = null; current = null; $('side').classList.remove('open'); render(); $('text').focus(); };
 $('menu').onclick = e => { e.stopPropagation(); $('side').classList.toggle('open'); };
 $('main').onclick = () => $('side').classList.remove('open');
 render();
