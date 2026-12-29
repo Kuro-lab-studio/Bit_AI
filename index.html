@@ -175,6 +175,9 @@ async function initializeSession() {
       console.warn("セッションの更新に失敗しました。", error);
     });
   }, 10 * 60 * 1000);
+
+  // submit() が初期化完了を判定できるよう成功を明示する。
+  return true;
 }
 
 function closeSession() {
