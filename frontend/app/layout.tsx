@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Bit AI",
-  description: "Bit AI のチャット開発プレビュー",
+  title: "Bit Ai",
+  description: "パンダたちと一緒に考える、Bit Aiのチャット画面。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
